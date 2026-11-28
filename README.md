@@ -7,7 +7,9 @@ stranicu s porukama pacijenata (inbox s odgovaranjem) i pregledom podsjetnika.
 - Bez vanjskih biblioteka – samo Node.js 22.13+ (ugrađeni SQLite, HTTP, Intl). Nema `npm install`.
 - Šalje se **izravno preko Meta WhatsApp Cloud API-ja**, bez posrednika. Broj klinike prelazi s aplikacije
   na mobitelu na API (poglavlje 2.1).
-- Testirano: 21 automatski test (`npm test`), uključujući promjenu sata, duplikate, potpis webhooka i inbox.
+- **Automatski poziv kao rezerva** (opcionalno, Infobip): tko do večeri ne potvrdi na WhatsAppu ili WhatsApp nema,
+  dobije poziv s hrvatskim robotskim glasom i potvrdi tipkom 1 ili traži promjenu tipkom 2 (poglavlje 10).
+- Testirano: 32 automatska testa (`npm test`), uključujući promjenu sata, duplikate, potpis webhooka, inbox i tijek poziva.
 
 ---
 
@@ -169,7 +171,8 @@ Sve je opisano u `.env.example`. Najvažnije:
 | `REMINDER_HOURS` | sati slanja, zadano `10-19` |
 | `REMINDER_DAYS_AHEAD` | `1` = podsjetnik dan prije |
 | `RECEPTION_PASSWORD` | lozinka za stranicu recepcije (korisničko ime `recepcija`) |
-| `TEST_PHONE` | ako je upisan, **sve** poruke idu na taj broj (za testiranje) |
+| `TEST_PHONE` | ako je upisan, **sve** poruke (i pozivi) idu na taj broj (za testiranje) |
+| `CALL_ENABLED` i ostale `CALL_*`, `INFOBIP_*` | automatski pozivi (poglavlje 10) |
 | `DRY_RUN` | `true` = ništa se ne šalje |
 
 ---
@@ -226,6 +229,7 @@ Nakon svake promjene `.env`: `sudo systemctl restart proprio-whatsapp`.
   npm run preview -- --date=2026-10-01    # što bi se poslalo za taj dan
   npm run send -- --date=2026-10-01       # pošalji (preskače već poslane)
   npm run status -- --date=2026-10-01     # tablica zapisa
+  npm run calls -- --dry-run              # koga bi automatski poziv zvao (nikoga ne zove)
   ```
 - **Zdravlje servisa:** `https://wa.proprio.hr/health`. Vraća 200 kad je sve u redu, a 503 s opisom problema ako zadnji krug slanja nije uspio (Cliniko, WhatsApp token, predložak, ispad) ili je slanje zapelo. Dodajte ga u besplatni uptime monitor (npr. UptimeRobot) s obavijesti na e-mail.
 
@@ -245,6 +249,9 @@ Nakon svake promjene `.env`: `sudo systemctl restart proprio-whatsapp`.
 | `WhatsApp 190` | token istekao ili opozvan | novi System User token (poglavlje 2.1, korak 5) |
 | Mnogo "nema mobitela" | broj upisan kao fiksni ili neispravno | ispraviti broj u Clinikou (tip "Mobile") |
 | Odgovori se ne bilježe | webhook nije prijavljen ili kriva putanja | ponoviti korak 3.1, `journalctl -u proprio-whatsapp -f` |
+| `Infobip 401` | krivi API ključ ili Base URL | novi ključ; `INFOBIP_BASE_URL` s početne stranice Infobip portala |
+| Poziv zazvoni, javite se, a tišina | događaji ne stižu na server | pretplata u Infobipu (10.2): Notify URL, korisnik/lozinka; u logu traži „Infobip webhook bez ispravne prijave” |
+| Čuje se tekst, ali tipka ništa ne mijenja | Infobip šalje tipku pod drugim nazivom | `CALL_DEBUG=true`, ponoviti testni poziv i poslati dio loga „Infobip događaj” (brojevi su skriveni) |
 
 **Ponovni pokušaji:**
 - Greške koje **nisu do pacijenta** ne troše njegove pokušaje. To su neispravan token, nepostojeći ili pauziran predložak, plaćanje, limiti i ispad servisa. Podsjetnik se sam pošalje u sljedećem krugu (svaki sat) čim se uzrok ukloni, a `/health` do tada javlja grešku.
@@ -258,8 +265,8 @@ Detaljan katalog grešaka: `whatsapp_business_integracija_klinika.txt` (poglavlj
 
 ```
 src/
-  server.js     HTTP server (webhook, /status s prijavom, /health) + raspored slanja
-  cli.js        naredbe: check, reminders, status
+  server.js     HTTP server (webhook, /voice/events, /status s prijavom, /health) + raspored slanja i poziva
+  cli.js        naredbe: check, reminders, status, calls, call-test
   reminders.js  dohvat termina, odabir pacijenata, slanje
   cliniko.js    Cliniko API klijent (paginacija, 429 limit, User-Agent)
   whatsapp.js   slanje predloška/teksta izravno preko Meta Cloud API-ja, ponavljanje kod privremenih grešaka
@@ -269,6 +276,102 @@ src/
   time.js       vremenska zona Europe/Zagreb, promjena sata, hrvatski datumi
   db.js         SQLite baza (ugrađena u Node.js)
   status.js     stranica za recepciju (inbox poruka + pregled podsjetnika)
-test/           automatski testovi (npm test) s lažnim Cliniko i WhatsApp serverom
+  calls.js      automatski pozivi: koga zvati, tijek poziva (tipke 1/2), webhook za Infobip
+  voice.js      Infobip Calls API klijent, izgovor sata ("9 sati", "14 i 30")
+test/           automatski testovi (npm test) s lažnim Cliniko, WhatsApp i Infobip serverom
 deploy/         systemd servis i Caddy (HTTPS)
 ```
+
+---
+
+## 10. Automatski pozivi (rezerva za WhatsApp)
+
+Isključeno dok se ne postavi `CALL_ENABLED=true`. Bez toga servis radi samo s WhatsAppom kao i prije.
+
+### Kako radi
+1. U **17 i 18 h** (`CALL_HOURS`) servis pregleda sutrašnje podsjetnike i zove pacijenta ako:
+   - nije odgovorio na WhatsApp, a od slanja je prošlo barem **3 sata** (`CALL_AFTER_HOURS`), ili
+   - WhatsApp poruka **nije isporučena** (npr. broj nema WhatsApp), ili
+   - nema mobitela, ali u Clinikou ima **drugi broj** (npr. fiksni).
+2. **Ne zove** onoga tko je već potvrdio ili tražio promjenu, tko nema privolu (ista privola kao za
+   WhatsApp, poglavlje 5), ni onoga tko je već zvan `CALL_MAX_ATTEMPTS` puta (zadano 2).
+3. Hrvatski robotski glas kaže:
+   > Dobar dan, ovo je automatski poziv Proprio Centra. Podsjećamo Vas na termin sutra u 9 sati.
+   > Za potvrdu dolaska pritisnite 1. Ako trebate promijeniti termin, pritisnite 2.
+
+   Tipku se može pritisnuti i dok glas još govori.
+4. **1** = potvrda (bilježi se isto kao gumb *Potvrđujem* na WhatsAppu, po želji i napomena u Clinikou).
+   **2** = traži promjenu → red na stranici `/status` je označen i recepcija zove pacijenta.
+   Ništa ili kriva tipka → pitanje se ponovi jednom, zatim pozdrav i kraj poziva.
+5. Ne javi se ili je zauzeto → novi pokušaj u sljedećem satu poziva (18 h), najviše `CALL_MAX_ATTEMPTS` puta.
+6. Na `/status` u stupcu **Poziv** piše ishod: *potvrdio tipkom 1*, *traži promjenu (tipka 2)*,
+   *nije se javio (2×)*, *zauzeto*, *javio se, nije pritisnuo tipku*…
+
+Podsjetnik poslan nakon 15 h (npr. termin upisan popodne) ne stigne do poziva u 18 h jer pacijent
+ima 3 sata za odgovor na WhatsApp. Tko potvrdi pozivom, ne dobiva više WhatsApp podsjetnik za taj termin.
+
+### 10.1 Infobip račun
+1. Otvorite poslovni račun na **infobip.com** (Proprio Centar, kontakt za naplatu). Nakon probnog
+   razdoblja – nadoplata (prepaid) ili ugovor.
+2. **Broj s kojeg se zove:** u portalu (*Numbers*) zakupite hrvatski broj s glasovnim pozivima ili
+   zatražite da se kao pozivni broj prikazuje broj klinike (Infobip traži potvrdu vlasništva). Ako
+   hrvatski broj nije ponuđen, pitajte Infobip podršku. Broj upišite u `CALL_FROM` (npr. `38512345678`).
+3. **API ključ i Base URL:** *Developers → API keys* → novi ključ s pravom na Calls. Osobni Base URL
+   (npr. `https://xxxxxx.api.infobip.com`) piše na početnoj stranici portala i na stranici API ključeva.
+   → `INFOBIP_API_KEY`, `INFOBIP_BASE_URL`.
+
+### 10.2 Konfiguracija poziva i događaji
+Calls API vodi poziv preko događaja: Infobip javlja servisu „javio se”, „tekst pročitan”, „pritisnuto 1”…
+na adresu `https://wa.proprio.hr/voice/events`.
+
+1. **Konfiguracija poziva** (jednom, na serveru):
+   ```bash
+   B=https://xxxxxx.api.infobip.com      # vaš Base URL
+   read -rsp "Infobip API ključ: " K; echo
+   curl -X POST "$B/calls/1/configurations" \
+     -H "Authorization: App $K" -H "Content-Type: application/json" \
+     -d '{"name":"Proprio podsjetnici"}'
+   ```
+   Iz odgovora upišite `id` u `INFOBIP_CALLS_CONFIGURATION_ID`.
+2. **Pretplata na događaje** (Infobip portal, *Subscriptions management* / „pretplate”, kanal **Voice**,
+   ili Infobip podrška):
+
+   | Polje | Vrijednost |
+   |-------|------------|
+   | Notify URL | `https://wa.proprio.hr/voice/events` |
+   | Sigurnost | **Basic**: korisnik = `VOICE_WEBHOOK_USER` (zadano `infobip`), lozinka = `VOICE_WEBHOOK_PASSWORD` |
+   | Događaji | `CALL_ESTABLISHED`, `CALL_FINISHED`, `CALL_FAILED`, `SAY_FINISHED`, `PLAY_FINISHED` i događaj za tipke (`DTMF_CAPTURED` / `DTMF_COLLECTED`) |
+   | Filtar | konfiguracija poziva iz koraka 1 |
+
+   Servis odbija svaki događaj bez ispravnog korisnika i lozinke.
+3. U `.env`: `CALL_ENABLED=true`, popunite `INFOBIP_*`, `CALL_FROM`, `VOICE_WEBHOOK_PASSWORD`
+   (`openssl rand -hex 16`) → `sudo systemctl restart proprio-whatsapp` → `npm run check`
+   mora pokazati `✔ Infobip pozivi`.
+
+### 10.3 Prvi test (obavezno prije pacijenata)
+Nazivi polja u Infobipovim događajima nisu svugdje isti u dokumentaciji, pa se na prvom pozivu
+provjerava da se tipka ispravno prepoznaje.
+
+1. U `.env` privremeno `CALL_DEBUG=true`, restart servisa, u drugom prozoru `journalctl -u proprio-whatsapp -f`.
+2. `npm run call-test -- --to=09XXXXXXXX` (vlastiti mobitel). Javite se, poslušajte, pritisnite **1**.
+   Trebate čuti „Hvala, Vaš dolazak je potvrđen”, a u logu `pritisnuto 1 (confirmed)` i `završen: confirmed`.
+3. Ponovite s tipkom **2**, pa jednom bez tipke (pitanje se mora ponoviti, zatim pozdrav).
+4. Ako tipka ne prolazi ili poziv utihne: kopirajte redove `Infobip događaj` iz loga (brojevi su
+   skriveni) – po njima se ispravlja prepoznavanje.
+5. Sve radi → `CALL_DEBUG=false`. Pilot: testni pacijent u Clinikou (kao u poglavlju 6) koji **ne odgovori**
+   na WhatsApp – u 17 h mora dobiti poziv. `npm run calls -- --dry-run` pokazuje koga bi servis zvao.
+
+`TEST_PHONE` vrijedi i za pozive: dok je upisan, svi pozivi idu samo na taj broj.
+
+### 10.4 Troškovi (okvirno, provjeriti u ponudi Infobipa)
+- Poziv na hrvatski mobitel oko **0,43 € po minuti**; poziv traje 30–40 s. Neodgovoren poziv se u pravilu
+  ne naplaćuje.
+- Najam hrvatskog broja – mjesečno, prema ponudi.
+- Primjer: 5 poziva dnevno × 22 radna dana ≈ 110 poziva ≈ **25–50 € mjesečno** (ovisno o obračunu po
+  sekundi ili minuti). Zove se samo tko nije potvrdio na WhatsAppu.
+
+### 10.5 Privola
+- Zove se samo pacijent s privolom iz poglavlja 5. U tekstu privole i politici privatnosti navedite da
+  podsjetnik može stići **WhatsAppom ili automatskim pozivom** (Infobip kao izvršitelj obrade).
+- U pozivu se spominju samo dan i sat termina – nikakvi zdravstveni podaci.
+- Zove se samo u `CALL_HOURS` (zadano 17–18 h).

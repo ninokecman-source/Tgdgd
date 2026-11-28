@@ -35,6 +35,7 @@ export function openDb(dbPath) {
       reply           TEXT,                   -- confirmed / change_requested / other
       reply_text      TEXT,
       reply_at        TEXT,
+      sent_at         TEXT,                   -- kad je WhatsApp prihvatio podsjetnik
       created_at      TEXT NOT NULL DEFAULT (${NOW}),
       updated_at      TEXT NOT NULL DEFAULT (${NOW})
     );
@@ -64,7 +65,31 @@ export function openDb(dbPath) {
       attention_id  INTEGER,                  -- zadnja poruka (messages.id) koju recepcija treba pročitati
       resolved_id   INTEGER                   -- do koje poruke je recepcija riješila razgovor
     );
+    -- Automatski pozivi (Infobip): rezerva za pacijente koji nisu potvrdili preko WhatsAppa.
+    CREATE TABLE IF NOT EXISTS calls (
+      id            INTEGER PRIMARY KEY,
+      call_id       TEXT NOT NULL UNIQUE,     -- ID poziva kod Infobipa
+      reminder_key  TEXT,                     -- NULL za testni poziv
+      kind          TEXT NOT NULL,            -- reminder / test
+      phone         TEXT NOT NULL,
+      attempt       INTEGER NOT NULL DEFAULT 1,
+      prompt        TEXT NOT NULL,            -- tekst koji robotski glas čita
+      state         TEXT NOT NULL,            -- dialing / answered / finished
+      stage         TEXT,                     -- prompt / capture / closing
+      prompts       INTEGER NOT NULL DEFAULT 0,
+      digit         TEXT,
+      outcome       TEXT,                     -- confirmed / change_requested / no_input / no_answer / busy / failed
+      error         TEXT,
+      created_at    TEXT NOT NULL,
+      answered_at   TEXT,
+      ended_at      TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_calls_key ON calls(reminder_key);
   `);
+  // Baze napravljene prije stupca sent_at
+  if (!db.prepare('PRAGMA table_info(reminders)').all().some((c) => c.name === 'sent_at')) {
+    db.exec('ALTER TABLE reminders ADD COLUMN sent_at TEXT');
+  }
 
   const q = {
     get: db.prepare('SELECT * FROM reminders WHERE reminder_key = ?'),
@@ -76,7 +101,7 @@ export function openDb(dbPath) {
       status=:status, attempts=CASE WHEN phone IS NOT :phone THEN :attempts ELSE attempts + :attempts END,
       error_code=NULL, error_message=NULL, updated_at=${NOW}
       WHERE reminder_key=:reminder_key`),
-    sent: db.prepare(`UPDATE reminders SET status='sent', wamid=?, delivery='sent', updated_at=${NOW} WHERE reminder_key=?`),
+    sent: db.prepare(`UPDATE reminders SET status='sent', wamid=?, delivery='sent', sent_at=${NOW}, updated_at=${NOW} WHERE reminder_key=?`),
     failed: db.prepare(`UPDATE reminders SET status='failed', error_code=?, error_message=?, updated_at=${NOW} WHERE reminder_key=?`),
     deferred: db.prepare(`UPDATE reminders SET status='failed', attempts=MAX(attempts - 1, 0), error_code=?, error_message=?,
       updated_at=${NOW} WHERE reminder_key=?`),
@@ -87,11 +112,20 @@ export function openDb(dbPath) {
       error_message=COALESCE(?, error_message), updated_at=${NOW} WHERE wamid=?`),
     reply: db.prepare(`UPDATE reminders SET reply=?, reply_text=?, reply_at=${NOW}, updated_at=${NOW} WHERE id=?`),
     inboundInsert: db.prepare('INSERT OR IGNORE INTO inbound (wamid, phone) VALUES (?, ?)'),
-    forDates: db.prepare('SELECT * FROM reminders WHERE local_date IN (SELECT value FROM json_each(?)) ORDER BY starts_at, patient_name'),
+    forDates: db.prepare(`SELECT r.*,
+        (SELECT c.outcome FROM calls c WHERE c.reminder_key = r.reminder_key ORDER BY c.id DESC LIMIT 1) AS call_outcome,
+        (SELECT c.state FROM calls c WHERE c.reminder_key = r.reminder_key ORDER BY c.id DESC LIMIT 1) AS call_state,
+        (SELECT COUNT(*) FROM calls c WHERE c.reminder_key = r.reminder_key) AS call_count
+      FROM reminders r WHERE r.local_date IN (SELECT value FROM json_each(?)) ORDER BY r.starts_at, r.patient_name`),
     purgeRem: db.prepare('DELETE FROM reminders WHERE created_at < ?'),
     purgeIn: db.prepare('DELETE FROM inbound WHERE created_at < ?'),
     purgeMsg: db.prepare('DELETE FROM messages WHERE created_at < ?'),
     purgeConv: db.prepare('DELETE FROM conversations WHERE last_in_at < ?'),
+    purgeCalls: db.prepare('DELETE FROM calls WHERE created_at < ?'),
+    callInsert: db.prepare(`INSERT INTO calls (call_id, reminder_key, kind, phone, attempt, prompt, state, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'dialing', ?)`),
+    callById: db.prepare('SELECT * FROM calls WHERE call_id = ?'),
+    callsFor: db.prepare('SELECT * FROM calls WHERE reminder_key = ? ORDER BY id'),
     msgInsert: db.prepare(`INSERT OR IGNORE INTO messages (wamid, phone, direction, body, status, created_at)
       VALUES (?, ?, ?, ?, ?, ?)`),
     convUpsert: db.prepare(`INSERT INTO conversations (phone, profile_name, last_in_at, attention_id)
@@ -153,6 +187,8 @@ export function openDb(dbPath) {
         return true;
       }
       if (DONE.has(existing.status)) return false;
+      // Pacijent je već odgovorio (npr. tipkom na automatskom pozivu) – WhatsApp više ne treba.
+      if (existing.reply === 'confirmed' || existing.reply === 'change_requested') return false;
       if (existing.status === 'failed' && existing.attempts >= MAX_ATTEMPTS && existing.phone === row.phone) return false;
       resetRow(row, 'sending', 1);
       return true;
@@ -187,7 +223,22 @@ export function openDb(dbPath) {
     recordInbound: (wamid, phone) => q.inboundInsert.run(wamid, phone ?? null).changes === 1,
     forDates: (dates) => q.forDates.all(JSON.stringify(dates)),
     purgeOlderThan: (iso) =>
-      q.purgeRem.run(iso).changes + q.purgeIn.run(iso).changes + q.purgeMsg.run(iso).changes + q.purgeConv.run(iso).changes,
+      q.purgeRem.run(iso).changes + q.purgeIn.run(iso).changes + q.purgeMsg.run(iso).changes +
+      q.purgeConv.run(iso).changes + q.purgeCalls.run(iso).changes,
+
+    // ---- automatski pozivi ----
+    insertCall: ({ callId, reminderKey = null, kind = 'reminder', phone, attempt = 1, prompt, at }) =>
+      q.callInsert.run(callId, reminderKey, kind, phone, attempt, prompt, at),
+    callById: (callId) => q.callById.get(callId),
+    callsFor: (reminderKey) => q.callsFor.all(reminderKey),
+    /** Mijenja samo dopuštena polja poziva. */
+    updateCall(callId, fields) {
+      const allowed = ['state', 'stage', 'prompts', 'digit', 'outcome', 'error', 'answered_at', 'ended_at'];
+      const keys = Object.keys(fields).filter((k) => allowed.includes(k));
+      if (!keys.length) return;
+      const sql = `UPDATE calls SET ${keys.map((k) => `${k} = :${k}`).join(', ')} WHERE call_id = :call_id`;
+      db.prepare(sql).run({ ...Object.fromEntries(keys.map((k) => [k, fields[k] ?? null])), call_id: callId });
+    },
 
     // ---- inbox recepcije ----
     /** Dolazna poruka. attention=false za ono što ne traži odgovor (potvrda gumbom, reakcija). */

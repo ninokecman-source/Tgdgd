@@ -10,6 +10,20 @@ const STATUS_HR = {
 };
 const DELIVERY_HR = { sent: 'poslano', delivered: 'isporučeno', read: 'pročitano', failed: 'NIJE ISPORUČENO' };
 const REPLY_HR = { confirmed: '✅ potvrdio', change_requested: '🔁 traži promjenu', other: 'odgovorio' };
+const CALL_HR = {
+  confirmed: 'potvrdio tipkom 1',
+  change_requested: 'traži promjenu (tipka 2)',
+  no_input: 'javio se, nije pritisnuo tipku',
+  no_answer: 'nije se javio',
+  busy: 'zauzeto',
+  failed: 'poziv nije uspio',
+};
+
+function callLabel(r) {
+  if (!r.call_count) return '';
+  const what = r.call_state && r.call_state !== 'finished' ? 'poziv u tijeku' : CALL_HR[r.call_outcome] || r.call_outcome || '';
+  return `${what}${r.call_count > 1 ? ` (${r.call_count}×)` : ''}`;
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -22,8 +36,10 @@ export function statusRows(db, zone, dates) {
     podsjetnik: STATUS_HR[r.status] || r.status,
     isporuka: r.status === 'sent' ? DELIVERY_HR[r.delivery] || '' : '',
     odgovor: REPLY_HR[r.reply] || '',
+    poziv: callLabel(r),
     greska: r.status === 'failed' || r.delivery === 'failed' ? `${r.error_code || ''} ${r.error_message || ''}`.trim() : '',
-    problem: r.status !== 'sent' || r.delivery === 'failed' || r.reply === 'change_requested',
+    // Označeno = recepcija treba nazvati. Potvrda tipkom na pozivu skida oznaku i kad WhatsApp nije prošao.
+    problem: ((r.status !== 'sent' || r.delivery === 'failed') && r.reply !== 'confirmed') || r.reply === 'change_requested',
   }));
 }
 
@@ -80,9 +96,9 @@ export function statusHtml(db, zone, { csrf = '', flash = '', now = Date.now() }
       const title = formatForTemplate(`${d}T12:00:00Z`, zone).datum;
       if (!list.length) return `<h2>${esc(title)}</h2><p class="muted">Nema zapisa.</p>`;
       const tr = list
-        .map((r) => `<tr class="${r.problem ? 'warn' : ''}"><td>${esc(r.termin)}</td><td>${esc(r.pacijent)}</td><td>${esc(r.mobitel)}</td><td>${esc(r.podsjetnik)}</td><td>${esc(r.isporuka)}</td><td>${esc(r.odgovor)}</td><td class="err">${esc(r.greska)}</td></tr>`)
+        .map((r) => `<tr class="${r.problem ? 'warn' : ''}"><td>${esc(r.termin)}</td><td>${esc(r.pacijent)}</td><td>${esc(r.mobitel)}</td><td>${esc(r.podsjetnik)}</td><td>${esc(r.isporuka)}</td><td>${esc(r.odgovor)}</td><td>${esc(r.poziv)}</td><td class="err">${esc(r.greska)}</td></tr>`)
         .join('');
-      return `<h2>${esc(title)}</h2><div class="scroll"><table><thead><tr><th>Termin</th><th>Pacijent</th><th>Mobitel</th><th>Podsjetnik</th><th>Isporuka</th><th>Odgovor</th><th>Greška</th></tr></thead><tbody>${tr}</tbody></table></div>`;
+      return `<h2>${esc(title)}</h2><div class="scroll"><table><thead><tr><th>Termin</th><th>Pacijent</th><th>Mobitel</th><th>Podsjetnik</th><th>Isporuka</th><th>Odgovor</th><th>Poziv</th><th>Greška</th></tr></thead><tbody>${tr}</tbody></table></div>`;
     })
     .join('');
   return `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

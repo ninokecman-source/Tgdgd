@@ -7,6 +7,8 @@ import { ClinikoClient } from './cliniko.js';
 import { WhatsAppClient } from './whatsapp.js';
 import { runReminders } from './reminders.js';
 import { handleWebhookRequest } from './webhook.js';
+import { InfobipVoice } from './voice.js';
+import { runCalls, handleVoiceRequest } from './calls.js';
 import { statusHtml, canReply } from './status.js';
 import { zonedParts, ymd, iso } from './time.js';
 import { log, maskPhone } from './log.js';
@@ -23,7 +25,8 @@ export function healthStatus(ctx, now = Date.now()) {
   const problems = [];
   if (ctx.lastRun?.error) problems.push(`Zadnji krug slanja (${ctx.lastRun.at}): ${ctx.lastRun.error}`);
   if (ctx.runningSince && now - ctx.runningSince > STUCK_MS) problems.push('Slanje traje duže od 30 minuta – zapelo je');
-  return { ok: problems.length === 0, problems, lastRun: ctx.lastRun || null };
+  if (ctx.lastCallRun?.error) problems.push(`Zadnji krug poziva (${ctx.lastCallRun.at}): ${ctx.lastCallRun.error}`);
+  return { ok: problems.length === 0, problems, lastRun: ctx.lastRun || null, lastCallRun: ctx.lastCallRun || null };
 }
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -113,6 +116,7 @@ export function createServer(ctx) {
         const body = Buffer.concat(chunks);
         const p = url.pathname.replace(/\/$/, '') || '/';
         if (p === cfg.webhookPath) return handleWebhookRequest(req, res, body, url, ctx);
+        if (cfg.voice?.enabled && p === cfg.voice.webhookPath) return handleVoiceRequest(req, res, body, ctx);
         if (p === '/health') {
           const h = healthStatus(ctx);
           res.writeHead(h.ok ? 200 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -137,24 +141,27 @@ export function createServer(ctx) {
 }
 
 /**
- * Jednostavan raspored: svake minute provjeri lokalno vrijeme; u svakom satu iz
- * REMINDER_HOURS pokreni slanje jednom. U 3 h noću obriši stare zapise.
+ * Jednostavan raspored: svakih 30 s provjeri lokalno vrijeme; u svakom satu iz
+ * REMINDER_HOURS pokreni slanje jednom, u satima iz CALL_HOURS pozive (ako su
+ * uključeni), a u 3 h noću obriši stare zapise.
  */
-export function startScheduler(ctx, job, purge) {
+export function startScheduler(ctx, job, purge, callJob = null, now = () => new Date()) {
   const { cfg } = ctx;
   const done = new Set();
   const tick = () => {
-    const p = zonedParts(new Date(), cfg.timezone);
-    const key = `${ymd(p)} ${p.hour}`;
-    if (done.has(key)) return;
-    if (cfg.hours.has(p.hour)) {
+    const p = zonedParts(now(), cfg.timezone);
+    const day = ymd(p);
+    const once = (tag, fn) => {
+      const key = `${day} ${p.hour} ${tag}`;
+      if (done.has(key)) return;
       done.add(key);
-      job();
-    } else if (p.hour === 3) {
-      done.add(key);
-      purge();
-    }
-    if (done.size > 200) done.clear();
+      fn();
+    };
+    if (cfg.hours.has(p.hour)) once('podsjetnici', job);
+    if (callJob && cfg.voice?.enabled && cfg.voice.hours.has(p.hour)) once('pozivi', callJob);
+    if (p.hour === 3) once('brisanje', purge);
+    // Zaboravi samo prošle dane – brisanje cijelog skupa moglo bi isti sat pokrenuti dvaput.
+    for (const k of done) if (!k.startsWith(day)) done.delete(k);
   };
   tick();
   return setInterval(tick, 30_000);
@@ -163,8 +170,9 @@ export function startScheduler(ctx, job, purge) {
 async function main() {
   loadEnvFile();
   const cfg = loadConfig();
-  assertConfig(cfg, ['cliniko', 'whatsapp', 'webhook']);
+  assertConfig(cfg, ['cliniko', 'whatsapp', 'webhook', ...(cfg.voice.enabled ? ['voice'] : [])]);
   const ctx = { cfg, db: openDb(cfg.dbPath), cliniko: new ClinikoClient(cfg.cliniko), wa: new WhatsAppClient(cfg.wa) };
+  if (cfg.voice.enabled) ctx.voice = new InfobipVoice(cfg.voice);
 
   const job = async () => {
     if (ctx.runningSince) return;
@@ -185,6 +193,22 @@ async function main() {
       ctx.runningSince = null;
     }
   };
+  const callJob = async () => {
+    if (ctx.callsRunningSince) return;
+    ctx.callsRunningSince = Date.now();
+    try {
+      ctx.cliniko.patientCache.clear();
+      const s = await runCalls(ctx);
+      ctx.lastCallRun = { at: new Date().toISOString(), date: s.date, started: s.started, failed: s.failed, error: s.error };
+      log.info(`Pozivi za ${s.date}: pokrenuto ${s.started}, neuspjelo ${s.failed}, već odgovorili ${s.skipped.answered}, ` +
+        `čeka odgovor na WhatsApp ${s.skipped.waiting}, iscrpljeni pokušaji ${s.skipped.attempts}`);
+    } catch (e) {
+      ctx.lastCallRun = { at: new Date().toISOString(), error: e.message };
+      log.error('Pozivi prekinuti:', e.message);
+    } finally {
+      ctx.callsRunningSince = null;
+    }
+  };
   const purge = () => {
     const n = ctx.db.purgeOlderThan(new Date(Date.now() - cfg.retentionDays * 86400_000).toISOString());
     if (n) log.info(`Obrisano ${n} zapisa starijih od ${cfg.retentionDays} dana.`);
@@ -192,8 +216,9 @@ async function main() {
 
   createServer(ctx).listen(cfg.port, () => {
     log.info(`Servis radi na portu ${cfg.port}. Webhook: ${cfg.webhookPath}. Slanje u satima: ${[...cfg.hours].join(',')} (${cfg.timezone}).` +
+      (cfg.voice.enabled ? ` Pozivi u satima: ${[...cfg.voice.hours].join(',')}.` : '') +
       (cfg.dryRun ? ' DRY_RUN – ništa se ne šalje.' : '') + (cfg.testPhone ? ' TEST_PHONE – sve poruke idu na testni broj.' : ''));
-    startScheduler(ctx, job, purge);
+    startScheduler(ctx, job, purge, cfg.voice.enabled && !cfg.dryRun ? callJob : null);
   });
 
   const stop = () => {

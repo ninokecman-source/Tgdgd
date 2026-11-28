@@ -111,8 +111,9 @@ export async function handlePayload(payload, { cfg, db, wa, cliniko }) {
   }
 }
 
-async function writeNote(cliniko, reminder, kind) {
-  const line = kind === 'confirmed' ? '[WhatsApp] Pacijent potvrdio dolazak.' : '[WhatsApp] Pacijent traži promjenu termina.';
+/** Upis odgovora u napomenu termina u Clinikou (channel: "WhatsApp" ili "Poziv"). */
+export async function writeNote(cliniko, reminder, kind, channel = 'WhatsApp') {
+  const line = kind === 'confirmed' ? `[${channel}] Pacijent potvrdio dolazak.` : `[${channel}] Pacijent traži promjenu termina.`;
   for (const a of JSON.parse(reminder.appointments)) {
     if (a.kind !== 'individual') continue;
     const appt = await cliniko.getIndividualAppointment(a.id);

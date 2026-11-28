@@ -1,7 +1,7 @@
 {
   "name": "proprio-whatsapp-cliniko",
   "version": "1.0.0",
-  "description": "WhatsApp podsjetnici za termine iz Clinikoa (Proprio Centar). Bez vanjskih ovisnosti.",
+  "description": "WhatsApp podsjetnici i automatski pozivi za termine iz Clinikoa (Proprio Centar). Bez vanjskih ovisnosti.",
   "type": "module",
   "private": true,
   "engines": {
@@ -13,6 +13,8 @@
     "preview": "node --disable-warning=ExperimentalWarning src/cli.js reminders --dry-run",
     "send": "node --disable-warning=ExperimentalWarning src/cli.js reminders",
     "status": "node --disable-warning=ExperimentalWarning src/cli.js status",
+    "calls": "node --disable-warning=ExperimentalWarning src/cli.js calls",
+    "call-test": "node --disable-warning=ExperimentalWarning src/cli.js call-test",
     "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/*.test.js"
   }
 }

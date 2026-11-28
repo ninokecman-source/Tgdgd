@@ -49,3 +49,14 @@ export function pickMobile(patient) {
   }
   return null;
 }
+
+/** Za automatski poziv vrijedi i fiksni broj: prvo mobitel, zatim bilo koji ispravan broj. */
+export function pickAnyPhone(patient) {
+  const mobile = pickMobile(patient);
+  if (mobile) return mobile;
+  for (const n of patient?.patient_phone_numbers || []) {
+    const norm = normalizePhone(n.number);
+    if (norm) return norm;
+  }
+  return null;
+}
