@@ -1,0 +1,1 @@
+{{Business.Name}}: {{Patient.FirstName}}, Vas termin je {{Appointment.Date}} u {{Appointment.StartTime}} ({{Practitioner.FullNameWithTitle}}). Placanje samo gotovinom, ne primamo kartice.
