@@ -27,7 +27,7 @@ from alerts import Alerter
 from cliniko_client import ClinikoClient
 from datoteke import postavi_umask
 from lock import AlreadyRunning, single_instance
-from solo_client import SoloClient
+from solo_client import SoloClient, SoloLicenceLimit
 from state import StateStore
 from mailer import send_alert, send_invoice_pdf
 
@@ -644,6 +644,25 @@ def process_invoice(config, cliniko, solo, state, invoice, alerter=None):
         # Ponavljanje ne bi ništa promijenilo, pa se zatvara kao preskočen.
         state.mark_skipped(cliniko_id, e, invoice.get('number'))
         print(f"[PRESKOČENO] Cliniko račun {cliniko_id}: {e}")
+        return False
+    except SoloLicenceLimit as e:
+        # Limit paketa u Solu: ponavljanje ne pomaže dok se paket ne podigne,
+        # pa se pokušaj NE troši. Inače bi svaki račun potrošio svih pet na
+        # tuđem problemu i ostao zaglavljen i nakon što se limit podigne.
+        state.mark_failed(cliniko_id, e, trosi_pokusaj=False)
+        print(f"[LIMIT] Cliniko račun #{invoice.get('number')}: {e}\n"
+              f"  Nijedan račun neće proći dok se paket u Solu ne podigne. "
+              f"Računi se ne gube - čekaju i proći će sami.", file=sys.stderr)
+        if alerter:
+            alerter.problem(
+                "solo_licence",
+                "Solo: iskorišten mjesečni limit paketa",
+                f"Solo odbija izdavanje: {e}\n\n"
+                f"Dok se paket ne podigne, nijedan plaćeni račun iz Clinika ne "
+                f"može biti fiskaliziran. Računi se NE gube - čekaju u redu i "
+                f"proći će sami čim limit bude podignut.\n\n"
+                f"Javi se Solo podršci i podigni paket.",
+            )
         return False
     except Exception as e:
         report_failure(config, state, cliniko_id, e, alerter)

@@ -12,12 +12,25 @@ Solo računu (vidi poprio/README.md, "Poznata svojstva Solo API-ja"):
 - tip_usluge (ID tipa usluge iz Solo računa) je obavezan
 """
 
+import sys
 import time
 
 import requests
 
 BASE_URL = "https://api.solo.com.hr"
-MIN_SECONDS_BETWEEN_REQUESTS = 7  # Solo traži barem 5s između zahtjeva - malo marže
+# Solo je u prosincu 2026. podigao traženi razmak s 5 na 10 sekundi. Držimo
+# maržu iznad toga, jer je mjereno s naše strane, a mrežno kašnjenje ide u
+# našu korist samo u jednom smjeru.
+MIN_SECONDS_BETWEEN_REQUESTS = 12
+# Koliko puta unutar jednog poziva pričekati i pokušati ponovno kad Solo
+# odbije zbog razmaka. Bez ovoga svaka takva greška troši pokušaj računa,
+# pa račun može zaglaviti zbog zastoja koji traje sekundu.
+RATE_LIMIT_STATUS = 100
+RATE_LIMIT_POKUSAJA = 4
+RATE_LIMIT_CEKANJE = 15
+# Iskorišten mjesečni limit paketa. Ponavljanje tu ne pomaže - dok se
+# paket ne podigne, nijedan račun neće proći.
+LICENCE_LIMIT_STATUS = 102
 
 
 class SoloAPIError(Exception):
@@ -31,6 +44,15 @@ class SoloAPIError(Exception):
         super().__init__(f"Solo API greška {status}: {message}")
         self.status = status
         self.message = message
+
+
+class SoloLicenceLimit(SoloAPIError):
+    """Mjesečni limit paketa je iskorišten.
+
+    Odvojeno od ostalih grešaka jer se ponavljanjem ne rješava: dok se paket
+    ne podigne, pada svaki račun. Da se broji kao običan neuspjeh, svaki bi
+    račun potrošio svih pet pokušaja na nečemu što nije do njega, i ostao
+    zaglavljen i nakon što se limit podigne."""
 
 
 class SoloClient:
@@ -131,6 +153,27 @@ class SoloClient:
             time.sleep(remaining)
 
     def _post(self, endpoint, payload, result_key="racun"):
+        """Šalje zahtjev, uz vlastito ponavljanje kad Solo traži veći razmak.
+
+        Greška 100 ("Pričekaj barem N sekundi") nije kvar računa nego tempo,
+        pa se rješava ovdje. Da ide van, potrošila bi jedan od pet pokušaja
+        računa - i račun bi mogao zaglaviti zbog zastoja od par sekundi."""
+        for pokusaj in range(RATE_LIMIT_POKUSAJA):
+            data = self._posalji(endpoint, payload)
+            if data.get("status") != RATE_LIMIT_STATUS:
+                break
+            print(f"[ČEKAM] Solo traži veći razmak, pokušavam ponovno za "
+                  f"{RATE_LIMIT_CEKANJE}s ({pokusaj + 1}/{RATE_LIMIT_POKUSAJA}).",
+                  file=sys.stderr)
+            time.sleep(RATE_LIMIT_CEKANJE)
+
+        if data.get("status") == LICENCE_LIMIT_STATUS:
+            raise SoloLicenceLimit(data.get("status"), data.get("message"))
+        if data.get("status") != 0:
+            raise SoloAPIError(data.get("status"), data.get("message"))
+        return data[result_key]
+
+    def _posalji(self, endpoint, payload):
         self._wait_for_rate_limit()
         try:
             resp = self.session.post(f"{BASE_URL}/{endpoint}", data=payload, timeout=30)
@@ -141,9 +184,4 @@ class SoloClient:
             # bi mjerenje od početka podcijenilo stvarni razmak.
             self._last_request_time = time.monotonic()
         resp.raise_for_status()
-        data = resp.json()
-
-        if data.get("status") != 0:
-            raise SoloAPIError(data.get("status"), data.get("message"))
-
-        return data[result_key]
+        return resp.json()

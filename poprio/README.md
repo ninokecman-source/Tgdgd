@@ -754,6 +754,19 @@ skuplje od izostavljanja podatka.
 
 ## Poznata svojstva Solo API-ja
 
+**Razmak između zahtjeva.** Solo je u prosincu 2026. traženi razmak podigao s
+5 na 10 sekundi (greška 100, „Pričekaj barem 10 sekundi"). Skripta čeka 12 i
+sama ponavlja do četiri puta ako Solo ipak odbije — ta greška ne troši
+pokušaje računa, jer je stvar tempa, ne računa.
+
+**Mjesečni limit paketa** (greška 102, „Dosegnut mjesečni limit licence")
+zaustavlja izdavanje dok se paket ne podigne. Tretira se zasebno i **ne troši
+pokušaje**: inače bi svaki račun potrošio svih pet na tuđem problemu i ostao
+zaglavljen i nakon što se limit podigne. Umjesto toga računi čekaju u redu i
+prođu sami, a mailom stiže jedna obavijest.
+
+
+
 Otkriveno testiranjem na živom Solo računu, ugrađeno u `solo_client.py`:
 
 - `usluga` mora ići kao ponovljeno polje (jedno po stavci računa), ne samo

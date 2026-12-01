@@ -142,7 +142,7 @@ class StateStore:
             )
         )
 
-    def mark_failed(self, cliniko_invoice_id, error):
+    def mark_failed(self, cliniko_invoice_id, error, trosi_pokusaj=True):
         """Bilježi neuspjeh i broji pokušaje. Zapis OSTAJE u bazi - tako račun
         ne ovisi o tome je li još unutar vremenskog prozora upita prema Clinku,
         nego se ponavlja po ID-u dok ne uspije ili dok ne potroši pokušaje.
@@ -150,10 +150,10 @@ class StateStore:
         with self.conn:
             self.conn.execute(
                 """UPDATE processed_invoices
-                   SET status = 'failed', attempts = attempts + 1, last_error = ?,
+                   SET status = 'failed', attempts = attempts + ?, last_error = ?,
                        processed_at = datetime('now')
                    WHERE cliniko_invoice_id = ?""",
-                (str(error)[:500], str(cliniko_invoice_id)),
+                (1 if trosi_pokusaj else 0, str(error)[:500], str(cliniko_invoice_id)),
             )
         row = self.conn.execute(
             "SELECT attempts FROM processed_invoices WHERE cliniko_invoice_id = ?",
