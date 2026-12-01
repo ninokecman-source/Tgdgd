@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, assertConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
 import { ClinikoClient } from '../src/cliniko.js';
 import { WhatsAppClient } from '../src/whatsapp.js';
@@ -39,6 +39,13 @@ const patients = {
   6: { id: 6, first_name: 'Greška', last_name: 'Broj', patient_phone_numbers: [{ phone_type: 'Mobile', number: '097 666 6666' }] },
 };
 
+// Terapeuti; 99 ne postoji (Cliniko vrati 404) – podsjetnik mora otići i bez imena terapeuta.
+const practitioners = {
+  1: { id: 1, title: 'mag. physioth.', first_name: 'Ivana', last_name: 'Horvat' },
+  2: { id: 2, title: null, first_name: 'Marko', last_name: 'Marić', display_name: 'Marko' },
+};
+let practitionerRequests = 0;
+
 before(async () => {
   cliniko = await listen(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -49,13 +56,16 @@ before(async () => {
     if (url.pathname === '/v1/individual_appointments') {
       assert.deepEqual(q, ['starts_at:>=2026-09-30T22:00:00Z', 'starts_at:<2026-10-01T22:00:00Z']);
       const page = url.searchParams.get('page') || '1';
-      const mk = (id, pid, start, extra = {}) => ({ id, starts_at: start, patient: { links: { self: `${self}/patients/${pid}` } }, ...extra });
+      const mk = (id, pid, start, extra = {}) => ({
+        id, starts_at: start, patient: { links: { self: `${self}/patients/${pid}` } },
+        practitioner: { links: { self: `${self}/practitioners/${extra.prac ?? 1}` } }, ...extra,
+      });
       if (page === '1') {
         return json(res, 200, {
           individual_appointments: [
             mk(101, 1, '2026-10-01T07:00:00Z'),
             mk(102, 1, '2026-10-01T12:00:00Z'), // drugi termin istog pacijenta – jedan podsjetnik
-            mk(103, 2, '2026-10-01T13:30:00Z'),
+            mk(103, 2, '2026-10-01T13:30:00Z', { prac: 99 }),
             mk(104, 99, '2026-10-01T10:00:00Z', { cancelled_at: '2026-09-29T10:00:00Z' }), // otkazan
           ],
           links: { next: `${self}/individual_appointments?${url.searchParams.toString()}&page=2` },
@@ -67,7 +77,10 @@ before(async () => {
       });
     }
     if (url.pathname === '/v1/group_appointments') {
-      return json(res, 200, { group_appointments: [{ id: 201, starts_at: '2026-10-01T16:00:00Z' }], links: {} });
+      return json(res, 200, {
+        group_appointments: [{ id: 201, starts_at: '2026-10-01T16:00:00Z', practitioner: { links: { self: `${self}/practitioners/2` } } }],
+        links: {},
+      });
     }
     if (url.pathname === '/v1/group_appointments/201/attendees') {
       return json(res, 200, {
@@ -77,6 +90,11 @@ before(async () => {
         ],
         links: {},
       });
+    }
+    const prm = /^\/v1\/practitioners\/(\d+)$/.exec(url.pathname);
+    if (prm) {
+      practitionerRequests++;
+      if (practitioners[prm[1]]) return json(res, 200, practitioners[prm[1]]);
     }
     const pm = /^\/v1\/patients\/(\d+)$/.exec(url.pathname);
     if (pm) return json(res, 200, patients[pm[1]]);
@@ -133,8 +151,19 @@ test('probni prikaz (dry-run) ništa ne šalje', async () => {
   assert.equal(sent.length, 0);
   assert.equal(s.patients, 6);
   const ana = s.preview.find((p) => p.patient === 'Ana Anić');
-  assert.deepEqual(ana.params, ['Ana', 'četvrtak, 1. listopada', '09:00']);
+  assert.deepEqual(ana.params, ['Ana', 'mag. physioth. Ivana Horvat', 'četvrtak, 1. listopada', '09:00']);
   assert.equal(ctx.db.forDates([DAY]).length, 0);
+  // terapeut se dohvaća jednom po krugu, ne za svaki termin (1, 99 i 2)
+  assert.equal(practitionerRequests, 3);
+});
+
+test('stari predložak s tri varijable (WA_TEMPLATE_PARAMS=ime,datum,sat)', async () => {
+  const c = makeCtx();
+  c.cfg.wa.templateParams = ['ime', 'datum', 'sat'];
+  const s = await runReminders({ ...c, date: DAY, dryRun: true });
+  assert.deepEqual(s.preview.find((p) => p.patient === 'Ana Anić').params, ['Ana', 'četvrtak, 1. listopada', '09:00']);
+  c.cfg.wa.templateParams = ['ime', 'termin'];
+  assert.throws(() => assertConfig(c.cfg, ['whatsapp']), /WA_TEMPLATE_PARAMS/);
 });
 
 test('slanje: privola, mobitel, grupni termin, greška', async () => {
@@ -147,11 +176,16 @@ test('slanje: privola, mobitel, grupni termin, greška', async () => {
   const toAna = sent.find((m) => m.to === '385981111111');
   assert.equal(toAna.template.name, 'podsjetnik_termin');
   assert.equal(toAna.template.language.code, 'hr');
-  assert.deepEqual(toAna.template.components[0].parameters.map((p) => p.text), ['Ana', 'četvrtak, 1. listopada', '09:00']);
+  assert.deepEqual(toAna.template.components[0].parameters.map((p) => p.text),
+    ['Ana', 'mag. physioth. Ivana Horvat', 'četvrtak, 1. listopada', '09:00']);
   const toIvo = sent.find((m) => m.to === '385912222222');
   assert.equal(toIvo.template.components[0].parameters[0].text, 'Ivo'); // preferred_first_name
+  assert.equal(toIvo.template.components[0].parameters[1].text, 'našim terapeutom'); // terapeut nije dohvaćen
   const grp = sent.find((m) => m.to === '385955555555');
-  assert.equal(grp.template.components[0].parameters[2].text, '18:00');
+  assert.deepEqual(grp.template.components[0].parameters.slice(1).map((p) => p.text), ['Marko Marić', 'četvrtak, 1. listopada', '18:00']);
+  // terapeut se pamti i za pacijente bez mobitela (za automatski poziv)
+  const noMobile = ctx.db.forDates([DAY]).find((r) => r.patient_name === 'Bez Mobitela');
+  assert.equal(noMobile.practitioner_name, 'mag. physioth. Ivana Horvat');
 });
 
 test('ponovno pokretanje ne šalje duplikate; neuspjelo se ponovi', async () => {

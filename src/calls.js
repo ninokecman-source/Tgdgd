@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { pickAnyPhone, normalizePhone } from './phone.js';
 import { hasConsent, loadAllowlist } from './consent.js';
-import { targetDate } from './reminders.js';
+import { targetDate, PRACTITIONER_FALLBACK } from './reminders.js';
 import { formatForTemplate, todayIn, addDays, iso } from './time.js';
 import { spokenTime, fillCallText, normalizeEvents } from './voice.js';
 import { writeNote } from './webhook.js';
@@ -67,6 +67,7 @@ export async function selectCallCandidates({ cfg, db, cliniko, date, now = new D
     const prompt = fillCallText(cfg.voice.text.prompt, {
       datum: spokenDay(r.local_date, r.starts_at, cfg.timezone, now),
       sat: spokenTime(r.starts_at, cfg.timezone),
+      terapeut: r.practitioner_name || PRACTITIONER_FALLBACK,
     });
     candidates.push({ row: r, phone, attempt: calls.length + 1, prompt });
   }
@@ -104,7 +105,7 @@ export async function runCalls({ cfg, db, cliniko, voice, date, dryRun = false, 
 
 /** Testni poziv na vlastiti broj (server mora raditi da bi primio događaje). */
 export async function startTestCall({ cfg, db, voice, to }) {
-  const prompt = fillCallText(cfg.voice.text.prompt, { datum: 'sutra', sat: '10 sati' });
+  const prompt = fillCallText(cfg.voice.text.prompt, { datum: 'sutra', sat: '10 sati', terapeut: PRACTITIONER_FALLBACK });
   const callId = await voice.createCall(to);
   db.insertCall({ callId, kind: 'test', phone: to, prompt, at: iso(new Date()) });
   return callId;

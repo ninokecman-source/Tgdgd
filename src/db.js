@@ -36,6 +36,7 @@ export function openDb(dbPath) {
       reply_text      TEXT,
       reply_at        TEXT,
       sent_at         TEXT,                   -- kad je WhatsApp prihvatio podsjetnik
+      practitioner_name TEXT,                 -- terapeut najranijeg termina (za poziv)
       created_at      TEXT NOT NULL DEFAULT (${NOW}),
       updated_at      TEXT NOT NULL DEFAULT (${NOW})
     );
@@ -86,18 +87,21 @@ export function openDb(dbPath) {
     );
     CREATE INDEX IF NOT EXISTS idx_calls_key ON calls(reminder_key);
   `);
-  // Baze napravljene prije stupca sent_at
-  if (!db.prepare('PRAGMA table_info(reminders)').all().some((c) => c.name === 'sent_at')) {
-    db.exec('ALTER TABLE reminders ADD COLUMN sent_at TEXT');
+  // Baze napravljene prije novijih stupaca
+  const cols = new Set(db.prepare('PRAGMA table_info(reminders)').all().map((c) => c.name));
+  for (const c of ['sent_at', 'practitioner_name']) {
+    if (!cols.has(c)) db.exec(`ALTER TABLE reminders ADD COLUMN ${c} TEXT`);
   }
 
   const q = {
     get: db.prepare('SELECT * FROM reminders WHERE reminder_key = ?'),
     insert: db.prepare(`INSERT INTO reminders
-      (reminder_key, patient_id, patient_name, phone, starts_at, local_date, appointments, status, attempts)
-      VALUES (:reminder_key, :patient_id, :patient_name, :phone, :starts_at, :local_date, :appointments, :status, :attempts)`),
+      (reminder_key, patient_id, patient_name, practitioner_name, phone, starts_at, local_date, appointments, status, attempts)
+      VALUES (:reminder_key, :patient_id, :patient_name, :practitioner_name, :phone, :starts_at, :local_date, :appointments,
+        :status, :attempts)`),
     // Novi broj (npr. ispravljen u Clinikou nakon 131026) = pokušaji kreću ispočetka.
-    reset: db.prepare(`UPDATE reminders SET patient_name=:patient_name, phone=:phone, appointments=:appointments,
+    reset: db.prepare(`UPDATE reminders SET patient_name=:patient_name, practitioner_name=:practitioner_name,
+      phone=:phone, appointments=:appointments,
       status=:status, attempts=CASE WHEN phone IS NOT :phone THEN :attempts ELSE attempts + :attempts END,
       error_code=NULL, error_message=NULL, updated_at=${NOW}
       WHERE reminder_key=:reminder_key`),
@@ -164,11 +168,11 @@ export function openDb(dbPath) {
   // node:sqlite odbija višak imenovanih parametara – šaljemo samo one koje upit koristi
   const insertRow = (row, status, attempts) => q.insert.run({
     reminder_key: row.reminder_key, patient_id: row.patient_id, patient_name: row.patient_name ?? null,
-    phone: row.phone ?? null, starts_at: row.starts_at, local_date: row.local_date, appointments: row.appointments, status, attempts,
+    practitioner_name: row.practitioner_name ?? null, phone: row.phone ?? null, starts_at: row.starts_at, local_date: row.local_date, appointments: row.appointments, status, attempts,
   });
   const resetRow = (row, status, attempts) => q.reset.run({
-    reminder_key: row.reminder_key, patient_name: row.patient_name ?? null, phone: row.phone ?? null,
-    appointments: row.appointments, status, attempts,
+    reminder_key: row.reminder_key, patient_name: row.patient_name ?? null, practitioner_name: row.practitioner_name ?? null,
+    phone: row.phone ?? null, appointments: row.appointments, status, attempts,
   });
 
   return {

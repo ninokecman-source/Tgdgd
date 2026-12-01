@@ -70,7 +70,7 @@ async function main() {
         console.log('\nPROBNI PRIKAZ – ništa nije poslano:\n');
         for (const p of s.preview) {
           if (p.skip) console.log(`  – ${p.patient}: preskočeno (${p.skip})`);
-          else console.log(`  ${p.alreadySent ? '(već poslano) ' : ''}${p.patient} -> ${p.to}: ime="${p.params[0]}", datum="${p.params[1]}", sat="${p.params[2]}"`);
+          else console.log(`  ${p.alreadySent ? '(već poslano) ' : ''}${p.patient} -> ${p.to}: ${cfg.wa.templateParams.map((k, i) => `{{${i + 1}}} ${k}="${p.params[i]}"`).join(', ')}`);
         }
       } else {
         console.log(`Poslano: ${s.sent} | već poslano ranije: ${s.alreadySent} | greške pacijenta: ${s.failed} | odgođeno: ${s.deferred}`);

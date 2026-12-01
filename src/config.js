@@ -16,10 +16,14 @@ const bool = (v, def = false) =>
 const int = (v, def) => (v === undefined || v === '' ? def : Number.parseInt(v, 10));
 const num = (v, def) => (v === undefined || v === '' ? def : Number.parseFloat(v));
 
+/** Što ide u {{1}}, {{2}}… predloška, redom. Mora odgovarati odobrenom predlošku kod Mete. */
+export const TEMPLATE_PARAM_NAMES = ['ime', 'terapeut', 'datum', 'sat'];
+const list = (v, def) => String(v || def).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+
 export const DEFAULT_CALL_TEXT = {
   prompt: 'Dobar dan, ovo je automatski poziv Proprio Centra. Podsjećamo Vas na termin {datum} u {sat}. ' +
     'Za potvrdu dolaska pritisnite 1. Ako trebate promijeniti termin, pritisnite 2.',
-  confirm: 'Hvala, Vaš dolazak je potvrđen. Doviđenja.',
+  confirm: 'Hvala, Vaš dolazak je potvrđen. Podsjećamo, plaćanje je moguće samo gotovinom. Doviđenja.',
   change: 'Hvala. Recepcija će Vas nazvati radi dogovora novog termina. Doviđenja.',
   noInput: 'Nismo zaprimili odgovor. Ako trebate promijeniti termin, nazovite Proprio Centar. Doviđenja.',
 };
@@ -45,6 +49,7 @@ export function loadConfig(overrides = {}) {
       baseUrl: env.WA_BASE_URL || '', // samo za testove
       templateName: env.WA_TEMPLATE_NAME || 'podsjetnik_termin',
       templateLang: env.WA_TEMPLATE_LANG || 'hr',
+      templateParams: list(env.WA_TEMPLATE_PARAMS, 'ime,terapeut,datum,sat'),
       buttonConfirm: env.WA_BUTTON_CONFIRM || 'Potvrđujem',
       buttonChange: env.WA_BUTTON_CHANGE || 'Trebam promjenu',
       replyConfirm: env.WA_REPLY_CONFIRM ?? '',
@@ -102,6 +107,10 @@ export function assertConfig(cfg, parts) {
   if (parts.includes('whatsapp')) {
     if (!cfg.wa.token) missing.push('WA_TOKEN');
     if (!cfg.wa.phoneNumberId) missing.push('WA_PHONE_NUMBER_ID');
+    const p = cfg.wa.templateParams;
+    if (!p.length || p.some((x) => !TEMPLATE_PARAM_NAMES.includes(x))) {
+      missing.push(`WA_TEMPLATE_PARAMS (redom, odvojeno zarezom: ${TEMPLATE_PARAM_NAMES.join(', ')})`);
+    }
   }
   if (parts.includes('webhook')) {
     // Bez App Secreta ne može se provjeriti potpis, pa bi bilo tko mogao lažirati odgovore pacijenata.

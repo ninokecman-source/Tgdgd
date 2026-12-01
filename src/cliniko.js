@@ -22,6 +22,7 @@ export class ClinikoClient {
     this.auth = 'Basic ' + Buffer.from(apiKey + ':').toString('base64');
     this.userAgent = userAgent;
     this.patientCache = new Map();
+    this.practitionerCache = new Map();
   }
 
   async request(pathOrUrl, { method = 'GET', body } = {}) {
@@ -83,6 +84,18 @@ export class ClinikoClient {
     return this.paginate(`/group_appointments/${groupAppointmentId}/attendees?per_page=100`, 'attendees');
   }
 
+  /** Terapeut termina (Cliniko practitioner); u memoriji jer ih je malo. */
+  async practitionerByLink(link) {
+    if (!this.practitionerCache.has(link)) this.practitionerCache.set(link, await this.request(link));
+    return this.practitionerCache.get(link);
+  }
+
+  /** Svježi podaci u svakom krugu slanja ili poziva. */
+  clearCache() {
+    this.patientCache.clear();
+    this.practitionerCache.clear();
+  }
+
   async patientByLink(link) {
     if (!this.patientCache.has(link)) this.patientCache.set(link, await this.request(link));
     return this.patientCache.get(link);
@@ -103,3 +116,10 @@ export class ClinikoClient {
 
 /** ID iz Cliniko poveznice, npr. .../patients/12345 -> "12345" */
 export const idFromLink = (link) => String(link || '').split('/').filter(Boolean).pop() || null;
+
+/** Ime terapeuta kao Clinikov {{Practitioner.FullNameWithTitle}}: titula, ime, prezime. */
+export function practitionerName(p) {
+  if (!p) return '';
+  const full = [p.title, p.first_name, p.last_name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ');
+  return full || String(p.display_name || p.label || '').trim();
+}

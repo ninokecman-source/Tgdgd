@@ -178,7 +178,7 @@ async function main() {
     if (ctx.runningSince) return;
     ctx.runningSince = Date.now();
     try {
-      ctx.cliniko.patientCache.clear();
+      ctx.cliniko.clearCache();
       const s = await runReminders(ctx);
       ctx.lastRun = {
         at: new Date().toISOString(), date: s.date, sent: s.sent, alreadySent: s.alreadySent, failed: s.failed,
@@ -197,7 +197,7 @@ async function main() {
     if (ctx.callsRunningSince) return;
     ctx.callsRunningSince = Date.now();
     try {
-      ctx.cliniko.patientCache.clear();
+      ctx.cliniko.clearCache();
       const s = await runCalls(ctx);
       ctx.lastCallRun = { at: new Date().toISOString(), date: s.date, started: s.started, failed: s.failed, error: s.error };
       log.info(`Pozivi za ${s.date}: pokrenuto ${s.started}, neuspjelo ${s.failed}, već odgovorili ${s.skipped.answered}, ` +

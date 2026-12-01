@@ -9,7 +9,7 @@ stranicu s porukama pacijenata (inbox s odgovaranjem) i pregledom podsjetnika.
   na mobitelu na API (poglavlje 2.1).
 - **Automatski poziv kao rezerva** (opcionalno, Infobip): tko do večeri ne potvrdi na WhatsAppu ili WhatsApp nema,
   dobije poziv s hrvatskim robotskim glasom i potvrdi tipkom 1 ili traži promjenu tipkom 2 (poglavlje 10).
-- Testirano: 32 automatska testa (`npm test`), uključujući promjenu sata, duplikate, potpis webhooka, inbox i tijek poziva.
+- Testirano: 36 automatskih testova (`npm test`), uključujući promjenu sata, duplikate, potpis webhooka, inbox i tijek poziva.
 
 ---
 
@@ -41,8 +41,21 @@ stranicu s porukama pacijenata (inbox s odgovaranjem) i pregledom podsjetnika.
 
 Poruka pacijentu (predložak):
 
-> Poštovani/a **Ana**, podsjećamo Vas na termin u Proprio Centru **četvrtak, 1. listopada** u **09:00** h. Molimo potvrdite dolazak.
+> Dobar dan **Ana**,
+>
+> Vaš zakazani termin s **mag. physioth. Ivana Horvat** je **četvrtak, 1. listopada** u **09:00** h.
+>
+> Cjenik usluga: https://www.propriocentar.com/cjenik-usluga
+> ▶ plaćanje u gotovini
+> ▶ ne primamo kartice
+>
+> Molimo potvrdite dolazak. Radujemo se Vašem dolasku.
+> Proprio Centar
+>
 > [Potvrđujem] [Trebam promjenu]
+
+Terapeut je onaj iz Clinika (titula, ime i prezime – kao `{{Practitioner.FullNameWithTitle}}`). Ako ga Cliniko
+ne vrati, piše „s našim terapeutom”.
 
 ---
 
@@ -86,10 +99,25 @@ stranici `/status` (poglavlje 7).
 U WhatsApp Manageru (business.facebook.com → WhatsApp Manager → Predlošci):
 
 - Naziv: `podsjetnik_termin` · Kategorija: **Utility** · Jezik: **Croatian (hr)**
-- Tijelo:
-  `Poštovani/a {{1}}, podsjećamo Vas na termin u Proprio Centru {{2}} u {{3}} h. Molimo potvrdite dolazak.`
-- Primjeri varijabli: `Ana` · `četvrtak, 1. listopada` · `09:00`
+- Tijelo (prepisati točno, s praznim redovima):
+  ```
+  Dobar dan {{1}},
+
+  Vaš zakazani termin s {{2}} je {{3}} u {{4}} h.
+
+  Cjenik usluga: https://www.propriocentar.com/cjenik-usluga
+  ▶ plaćanje u gotovini
+  ▶ ne primamo kartice
+
+  Molimo potvrdite dolazak. Radujemo se Vašem dolasku.
+  Proprio Centar
+  ```
+- Primjeri varijabli: `Ana` · `mag. physioth. Ivana Horvat` · `četvrtak, 1. listopada` · `09:00`
 - Gumbi (Quick reply): `Potvrđujem` i `Trebam promjenu`
+
+Ako Meta predložak prebaci u kategoriju **Marketing** (skuplje poruke), uzrok je najvjerojatnije poveznica
+na cjenik – maknite redak „Cjenik usluga” i pošaljite ponovno. Za kraći predložak bez terapeuta
+(`Dobar dan {{1}}, Vaš termin je {{2}} u {{3}} h. …`) u `.env` upišite `WA_TEMPLATE_PARAMS=ime,datum,sat`.
 
 Ako tekst gumba promijenite, isto upišite u `.env` (`WA_BUTTON_CONFIRM`, `WA_BUTTON_CHANGE`).
 **Ne dodavati** nikakve promotivne rečenice ni zdravstvene podatke (vrstu terapije, dijagnozu).
@@ -167,6 +195,7 @@ Sve je opisano u `.env.example`. Najvažnije:
 | `WA_TOKEN`, `WA_PHONE_NUMBER_ID` | trajni System User token i ID broja (poglavlje 2.1) |
 | `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | provjera webhooka (poglavlje 3.1) |
 | `WA_TEMPLATE_NAME` / `WA_TEMPLATE_LANG` | točno kao u odobrenom predlošku |
+| `WA_TEMPLATE_PARAMS` | redoslijed varijabli predloška, zadano `ime,terapeut,datum,sat` |
 | `CONSENT_MODE` | `allowlist` (pilot), `custom_field` (rad), `all` |
 | `REMINDER_HOURS` | sati slanja, zadano `10-19` |
 | `REMINDER_DAYS_AHEAD` | `1` = podsjetnik dan prije |
@@ -207,6 +236,11 @@ Ostalo:
 2. U `consent.txt` dodajte 10–20 pacijenata (djelatnici, stalni pacijenti) → 1–2 tjedna.
 3. Dodajte polje privole u Cliniko, `CONSENT_MODE=custom_field`.
 4. U Clinikou isključite SMS podsjetnike za pacijente koji dobivaju WhatsApp (ili ih ostavite kao rezervu).
+   SMS tekst za Cliniko (stane u **jedan SMS** jer je bez kvačica – č, ć, š, ž, đ i ▶ pretvaraju SMS u
+   Unicode, gdje jedan SMS ima samo 70 znakova, pa ista poruka postaje 2–4 SMS-a):
+   ```
+   {{Business.Name}}: {{Patient.FirstName}}, Vas termin je {{Appointment.Date}} u {{Appointment.StartTime}} ({{Practitioner.FullNameWithTitle}}). Placanje samo gotovinom, ne primamo kartice.
+   ```
 
 Nakon svake promjene `.env`: `sudo systemctl restart proprio-whatsapp`.
 
@@ -242,7 +276,7 @@ Nakon svake promjene `.env`: `sudo systemctl restart proprio-whatsapp`.
 | `Cliniko API 401` | krivi ili opozvan API ključ | novi ključ u Clinikou |
 | `Cliniko API 403` / blokada | User-Agent bez e-maila | ispraviti `CLINIKO_USER_AGENT` |
 | `WhatsApp 132001` | predložak ne postoji / nije odobren / kriv jezik | provjeriti naziv i `hr` u WhatsApp Manageru |
-| `WhatsApp 132000` | broj varijabli ne odgovara | predložak mora imati točno {{1}} {{2}} {{3}} |
+| `WhatsApp 132000` | broj varijabli ne odgovara | predložak i `WA_TEMPLATE_PARAMS` moraju imati isti broj varijabli (zadano 4) |
 | `WhatsApp 131026` | broj nema WhatsApp | recepcija nazove; ispraviti broj u Clinikou |
 | `WhatsApp 131047` | slobodna poruka više od 24 h nakon zadnje poruke pacijenta | stranica to ne dopušta; nazovite pacijenta |
 | `WhatsApp 131049/131048` | Meta ograničila poruke / pacijenti blokiraju | provjeriti privole i tekst |

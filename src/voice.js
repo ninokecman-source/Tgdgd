@@ -125,5 +125,6 @@ export function spokenTime(utcIso, zone) {
   return `${h} ${word}`;
 }
 
-/** Popunjava {datum} i {sat} u tekstu poziva. */
-export const fillCallText = (template, { datum, sat }) => template.replaceAll('{datum}', datum).replaceAll('{sat}', sat);
+/** Popunjava {datum}, {sat} i {terapeut} u tekstu poziva. */
+export const fillCallText = (template, { datum, sat, terapeut = '' }) =>
+  template.replaceAll('{datum}', datum).replaceAll('{sat}', sat).replaceAll('{terapeut}', terapeut);

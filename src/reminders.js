@@ -1,9 +1,23 @@
-import { idFromLink } from './cliniko.js';
+import { idFromLink, practitionerName } from './cliniko.js';
 import { pickMobile } from './phone.js';
 import { hasConsent, loadAllowlist } from './consent.js';
 import { dayRangeUtc, todayIn, addDays, formatForTemplate } from './time.js';
 import { log, maskPhone } from './log.js';
 import { isAccountError } from './whatsapp.js';
+
+/** Kad imena terapeuta nema: "Vaš zakazani termin s našim terapeutom je …" */
+export const PRACTITIONER_FALLBACK = 'našim terapeutom';
+
+/** Ime terapeuta; ako ga Cliniko ne vrati, podsjetnik ide bez imena umjesto da ne ode. */
+async function practitionerFor(cliniko, link) {
+  if (!link) return '';
+  try {
+    return practitionerName(await cliniko.practitionerByLink(link));
+  } catch (e) {
+    log.warn(`Terapeut nije dohvaćen (${e.message}) – podsjetnik ide bez imena terapeuta.`);
+    return '';
+  }
+}
 
 export const targetDate = (zone, daysAhead, now = new Date()) => addDays(todayIn(zone, now), daysAhead);
 
@@ -15,7 +29,12 @@ export async function collectAppointments(cliniko, range, includeGroup) {
   for await (const a of cliniko.individualAppointments(range.fromUtc, range.toUtc)) {
     if (inactive(a)) continue;
     const link = a.patient?.links?.self;
-    if (link) out.push({ kind: 'individual', id: String(a.id), attendeeId: null, startsAt: a.starts_at, patientLink: link });
+    if (link) {
+      out.push({
+        kind: 'individual', id: String(a.id), attendeeId: null, startsAt: a.starts_at, patientLink: link,
+        practitionerLink: a.practitioner?.links?.self || null,
+      });
+    }
   }
   if (includeGroup) {
     for await (const g of cliniko.groupAppointments(range.fromUtc, range.toUtc)) {
@@ -23,7 +42,12 @@ export async function collectAppointments(cliniko, range, includeGroup) {
       for await (const at of cliniko.attendees(g.id)) {
         if (inactive(at)) continue;
         const link = at.patient?.links?.self;
-        if (link) out.push({ kind: 'group', id: String(g.id), attendeeId: String(at.id), startsAt: g.starts_at, patientLink: link });
+        if (link) {
+          out.push({
+            kind: 'group', id: String(g.id), attendeeId: String(at.id), startsAt: g.starts_at, patientLink: link,
+            practitionerLink: g.practitioner?.links?.self || null,
+          });
+        }
       }
     }
   }
@@ -40,7 +64,7 @@ export function groupByPatient(appts) {
   }
   return [...byPatient.entries()].map(([patientId, list]) => {
     list.sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt));
-    return { patientId, patientLink: list[0].patientLink, startsAt: list[0].startsAt, appointments: list };
+    return { patientId, patientLink: list[0].patientLink, practitionerLink: list[0].practitionerLink || null, startsAt: list[0].startsAt, appointments: list };
   });
 }
 
@@ -65,10 +89,12 @@ export async function runReminders({ cfg, cliniko, wa, db, date, dryRun = cfg.dr
     const name = (patient.preferred_first_name || patient.first_name || patient.last_name || '').trim();
     const phone = pickMobile(patient);
     const { datum, sat } = formatForTemplate(g.startsAt, cfg.timezone);
+    const terapeut = await practitionerFor(cliniko, g.practitionerLink);
     const row = {
       reminder_key: `${g.patientId}|${g.startsAt}`,
       patient_id: g.patientId,
       patient_name: [patient.first_name, patient.last_name].filter(Boolean).join(' '),
+      practitioner_name: terapeut || null,
       phone,
       starts_at: g.startsAt,
       local_date: localDate,
@@ -88,7 +114,8 @@ export async function runReminders({ cfg, cliniko, wa, db, date, dryRun = cfg.dr
       continue;
     }
 
-    const params = [name || 'pacijente', datum, sat];
+    const values = { ime: name || 'pacijente', terapeut: terapeut || PRACTITIONER_FALLBACK, datum, sat };
+    const params = cfg.wa.templateParams.map((k) => values[k]);
     const to = cfg.testPhone || phone;
 
     if (dryRun) {

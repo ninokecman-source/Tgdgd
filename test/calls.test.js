@@ -169,7 +169,7 @@ test('tijek poziva: tipka 1, tipka 2, bez odgovora; webhook traži prijavu', asy
   assert.equal(ctx.db.get(rows.a.reminder_key).reply, 'confirmed');
   r = lastTo('call-1');
   assert.ok(r.url.endsWith('/say'));
-  assert.equal(r.body.text, 'Hvala, Vaš dolazak je potvrđen. Doviđenja.');
+  assert.equal(r.body.text, 'Hvala, Vaš dolazak je potvrđen. Podsjećamo, plaćanje je moguće samo gotovinom. Doviđenja.');
   assert.equal(r.body.stopOn, undefined);
   await send(ev('SAY_FINISHED', 'call-1'));
   assert.ok(lastTo('call-1').url.endsWith('/hangup'));
@@ -332,4 +332,14 @@ test('CALL_DEBUG: događaj ide u log, ali bez punog broja telefona', async () =>
   assert.match(line, /CALL_RECEIVED/);
   assert.match(line, /38598\*\*\*4567/);
   assert.doesNotMatch(line, /385981234567/);
+});
+
+test('{terapeut} u tekstu poziva: ime iz Clinika ili "našim terapeutom"', async () => {
+  const c = makeCtx();
+  const r = seed(c.db);
+  c.db.raw.prepare('UPDATE reminders SET practitioner_name = ? WHERE reminder_key = ?').run('Ivana Horvat', r.a.reminder_key);
+  c.cfg.voice.text.prompt = 'Podsjećamo Vas na termin s {terapeut} {datum} u {sat}.';
+  const s = await runCalls({ ...c, date: DAY, dryRun: true, now: NOW });
+  assert.equal(s.preview[0].prompt, 'Podsjećamo Vas na termin s Ivana Horvat sutra u 9 sati.');
+  assert.equal(s.preview[1].prompt, 'Podsjećamo Vas na termin s našim terapeutom sutra u 12 i 30.');
 });

@@ -8,6 +8,7 @@ import { classifyReply, verifySignature } from '../src/webhook.js';
 import { loadConfig, assertConfig } from '../src/config.js';
 import { cleanParam, isAccountError } from '../src/whatsapp.js';
 import { openDb } from '../src/db.js';
+import { practitionerName } from '../src/cliniko.js';
 import crypto from 'node:crypto';
 
 test('normalizacija brojeva', () => {
@@ -161,4 +162,31 @@ test('/health: greška zadnjeg kruga ili zapelo slanje = kvar', async () => {
   assert.match(bad.problems[0], /Cliniko API 401/);
   assert.equal(healthStatus({ runningSince: now - 31 * 60_000 }, now).ok, false);
   assert.equal(healthStatus({ runningSince: now - 5 * 60_000 }, now).ok, true);
+});
+
+test('ime terapeuta kao Clinikov FullNameWithTitle', () => {
+  assert.equal(practitionerName({ title: 'mag. physioth.', first_name: 'Ivana', last_name: 'Horvat' }), 'mag. physioth. Ivana Horvat');
+  assert.equal(practitionerName({ title: null, first_name: 'Marko', last_name: ' Marić ' }), 'Marko Marić');
+  assert.equal(practitionerName({ title: '', first_name: '', last_name: null, display_name: 'Dr. Ana' }), 'Dr. Ana');
+  assert.equal(practitionerName(null), '');
+});
+
+test('stara baza dobije nove stupce (sent_at, practitioner_name)', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pwc-old-')), 'old.db');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE reminders (id INTEGER PRIMARY KEY, reminder_key TEXT NOT NULL UNIQUE, patient_id TEXT NOT NULL,
+    patient_name TEXT, phone TEXT, starts_at TEXT NOT NULL, local_date TEXT NOT NULL, appointments TEXT NOT NULL,
+    status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, wamid TEXT, delivery TEXT, error_code TEXT, error_message TEXT,
+    reply TEXT, reply_text TEXT, reply_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+  old.close();
+  const db = openDb(file);
+  const cols = db.raw.prepare('PRAGMA table_info(reminders)').all().map((c) => c.name);
+  assert.ok(cols.includes('sent_at') && cols.includes('practitioner_name'));
+  db.claim({ reminder_key: 'k', patient_id: '1', practitioner_name: 'Ivana Horvat', phone: '385981111111', starts_at: 'x', local_date: 'd', appointments: '[]' });
+  assert.equal(db.get('k').practitioner_name, 'Ivana Horvat');
+  db.close();
 });
