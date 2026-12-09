@@ -290,10 +290,17 @@ i sve ostalo:
 Prijave/Marka/
     wordmark-navy.svg              EMMETT, navy  - svijetla tema
     wordmark-white.svg             EMMETT, bijeli - tamna tema
+    znak.svg                       okrugli znak - ikona u kartici preglednika
+    znak-180.png                   isti znak, 180x180 - ikona na Docku
     BrandonGrotesque-Regular.otf   400
     BrandonGrotesque-Medium.otf    500
     BrandonGrotesque-Bold.otf      700
 ```
+
+Znak je dvaput jer Safari za ikonu na Docku i početnom zaslonu uzima samo
+`apple-touch-icon`, a taj mora biti PNG. Neka PNG bude kvadrat s punom
+pozadinom, ne krug na prozirnom: macOS i iOS sami zaobljuju kut, pa krug na
+prozirnom ispadne manji krug s prazninom oko sebe.
 
 Nazivi moraju biti točno takvi — stranica ih poslužuje s popisa, pa se kroz
 `/marka/` ne može doći ni do čega drugog u mapi s tablicama.
