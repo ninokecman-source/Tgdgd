@@ -296,8 +296,11 @@ def sigurnosna_zaglavlja(odgovor):
 
 @app.context_processor
 def ugradi_token():
+    marka = mapa_marke()
     return {"token": token() if session.get("prijavljen") else "",
-            "ima_wordmark": (mapa_marke() / "wordmark-navy.svg").is_file()}
+            "ima_wordmark": (marka / "wordmark-navy.svg").is_file(),
+            "ima_znak": (marka / "znak.svg").is_file(),
+            "ima_znak_png": (marka / "znak-180.png").is_file()}
 
 
 @app.template_filter("mnozina")
@@ -412,6 +415,11 @@ def mapa_tablica() -> Path:
 MARKA = {
     "wordmark-navy.svg": "image/svg+xml",
     "wordmark-white.svg": "image/svg+xml",
+    # Okrugli znak, za ikonu stranice. PNG je uz SVG jer Safari za ikonu na
+    # Docku i početnom zaslonu uzima samo apple-touch-icon, a taj mora biti
+    # PNG - SVG ondje jednostavno ne radi.
+    "znak.svg": "image/svg+xml",
+    "znak-180.png": "image/png",
     "BrandonGrotesque-Regular.otf": "font/otf",
     "BrandonGrotesque-Medium.otf": "font/otf",
     "BrandonGrotesque-Bold.otf": "font/otf",
