@@ -1,9 +1,22 @@
 {% extends "osnova.html" %}
 {% block naslov %}Tečajevi{% endblock %}
+
+{# Traka naplate: koliko je ljudi podmirilo kotizaciju, kao udio. Ne treba
+   novi podatak - 'platilo' je broj polaznika manje broj dužnika, oboje već
+   stoji u snimci. #}
+{% macro naplata(t) -%}
+  {%- set platilo = t.polaznika - t.duznika -%}
+  {%- set udio = (platilo * 100 // t.polaznika) if t.polaznika else 0 -%}
+  <div class="napredak">
+    <span class="sipka {% if t.duznika %}manjka{% endif %}"><i style="width: {{ udio }}%"></i></span>
+    <span class="omjer">{{ platilo }}/{{ t.polaznika }}</span>
+  </div>
+{%- endmacro %}
+
 {% block sadrzaj %}
 
 <div class="plocice">
-  <div class="plocica">
+  <div class="plocica vodeca">
     <span class="broj">{{ dolazi|length }}</span>
     <span class="natpis">tečaja pred nama</span>
   </div>
@@ -35,41 +48,62 @@
 {% endif %}
 
 <section>
-  <h2>Pred nama</h2>
+  <h2>Pred nama
+    <span class="uz">{{ dolazi|length|mnozina('tečaj', 'tečaja', 'tečajeva') }}</span></h2>
   {% if not dolazi %}<p class="tiho">Nijedan tečaj nije u budućnosti.</p>{% endif %}
-  {% for t in dolazi %}
-  <a class="kartica" href="{{ url_for('tecaj', oznaka=t.oznaka) }}">
-    <div class="kartica-vrh">
-      <strong>{{ t.kod }} · {{ t.mjesto }}</strong>
-      {% if t.stanje == 'u toku' %}<span class="znacka sada">u toku</span>
-      {% elif t.dana_do is not none %}<span class="znacka">za {{ t.dana_do }} d</span>{% endif %}
-    </div>
-    <div class="kartica-red tiho">{{ t.datumi }}</div>
-    <div class="kartica-brojke">
-      <span><strong>{{ t.polaznika }}</strong> prijavljenih</span>
-      <span><strong>{{ t.uplaceno|eur }}</strong> uplaćeno</span>
-    </div>
-    {% if t.duznika %}
-    <div class="kartica-dug">{{ t.duznika|mnozina('osoba nije platila',
-       'osobe nisu platile', 'osoba nije platilo') }}</div>
-    {% endif %}
-  </a>
-  {% endfor %}
+  {% if dolazi %}
+  <table class="tabl">
+    <thead>
+      <tr>
+        <th>Tečaj</th>
+        <th class="sakrij-usko">Datum</th>
+        <th class="d">Ljudi</th>
+        <th class="d sakrij-usko">Naplata</th>
+        <th class="d">Uplaćeno</th>
+        <th class="d">Kad</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in dolazi %}
+      <tr {% if t.duznika %}class="duzan"{% endif %}>
+        <td class="kod">
+          <a href="{{ url_for('tecaj', oznaka=t.oznaka) }}">{{ t.kod }} · {{ t.mjesto }}</a></td>
+        <td class="tiho sakrij-usko">{{ t.datumi }}</td>
+        <td class="d">{{ t.polaznika }}</td>
+        <td class="d sakrij-usko">{{ naplata(t) }}</td>
+        <td class="d novac">{{ t.uplaceno|eur }}</td>
+        <td class="d">
+          {% if t.stanje == 'u toku' %}<span class="znacka sada">u toku</span>
+          {% elif t.dana_do is not none %}
+            <span class="znacka {% if t.dana_do <= 30 %}blizu{% endif %}">za {{ t.dana_do }} d</span>
+          {% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
 </section>
 
 <section>
   <h2>Prošli tečajevi</h2>
   {% if not prosli %}<p class="tiho">Još nijedan tečaj nije prošao.</p>{% endif %}
-  {% for t in prosli %}
-  <a class="kartica" href="{{ url_for('tecaj', oznaka=t.oznaka) }}">
-    <div class="kartica-vrh"><strong>{{ t.kod }} · {{ t.mjesto }}</strong></div>
-    <div class="kartica-red tiho">{{ t.datumi }}</div>
-    <div class="kartica-brojke">
-      <span><strong>{{ t.polaznika }}</strong> polaznika</span>
-      <span><strong>{{ t.uplaceno|eur }}</strong> uplaćeno</span>
-    </div>
-  </a>
-  {% endfor %}
+  {% if prosli %}
+  <table class="tabl">
+    <tbody>
+      {% for t in prosli %}
+      <tr>
+        <td class="kod">
+          <a href="{{ url_for('tecaj', oznaka=t.oznaka) }}">{{ t.kod }} · {{ t.mjesto }}</a></td>
+        <td class="tiho sakrij-usko">{{ t.datumi }}</td>
+        <td class="d">{{ t.polaznika }}</td>
+        <td class="d sakrij-usko">{{ naplata(t) }}</td>
+        <td class="d novac">{{ t.uplaceno|eur }}</td>
+        <td class="d"><span class="znacka tiha">prošao</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
 </section>
 
 {% endblock %}

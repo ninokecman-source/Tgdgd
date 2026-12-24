@@ -12,8 +12,13 @@
      učitava. Brandon je komercijalan font i ovaj repozitorij je javan, pa se
      njegove datoteke ovdje ne isporučuju - stranica stoji na Figtreeju. -->
 <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap">
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{# Kameleon se u CSS ubacuje kao maska, pa mu putanja mora doći odavde -
+   stylesheet je statičan i ne zna za rutu marke. #}
+{% if ima_kameleon %}
+<style>:root{--kameleon:url("{{ url_for('marka', naziv='kameleon.svg') }}")}</style>
+{% endif %}
 {# Ikona stranice: u kartici preglednika, a na Macu i iPhoneu i kad je
    staviš na Dock odnosno početni zaslon. Znak stoji uz tablice, u mapi
    Marka, pa se poslužuje odande - nije u repozitoriju. #}
@@ -27,9 +32,11 @@
 {% block zaglavlje %}{% endblock %}
 </head>
 <body>
+{% if ima_kameleon %}<div class="zig" aria-hidden="true"></div>{% endif %}
 {% if session.get('prijavljen') %}
 <header class="vrh">
   <a class="znak" href="{{ url_for('pregled') }}">
+    {%- if ima_kameleon %}<span class="zig-mali" aria-hidden="true"></span>{% endif -%}
     {%- if ima_wordmark -%}
     <picture>
       <source srcset="{{ url_for('marka', naziv='wordmark-white.svg') }}"

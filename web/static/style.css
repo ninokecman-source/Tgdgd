@@ -1,19 +1,23 @@
 /* Web pregled Emmett sustava.
  *
- * Boje, tipografija, razmaci i zaobljenja dolaze iz Emmett Design Systema
- * (claude.ai/artifact/UFrd6R7sG5HNYoe488C2nW), uzeti doslovno iz njegovih
- * tokens/colors.css, typography.css i spacing.css.
+ * Boje i tipografija dolaze iz Emmett Design Systema
+ * (claude.ai/artifact/UFrd6R7sG5HNYoe488C2nW).
  *
- * Dva namjerna odstupanja, oba zapisana da se poslije zna zašto:
+ * Zašto ovako izgleda: ovo je alat koji se gleda svaki dan, pa je gustoća
+ * važnija od zraka. Nema kartica ni sjena - redovi su odvojeni jednim
+ * pikselom crte, brojke su tabularne pa se kolone slažu same, a boja se
+ * koristi štedljivo: gradijent marke kao nit i kao ispuna trake naplate,
+ * narančasta samo ondje gdje netko duguje. Sve ostalo nosi siva skala.
+ *
+ * Tri odstupanja od marke, zapisana da se poslije zna zašto:
  *
  * 1. TEKST JE NAVY, NE AZURE. Marka propisuje azure (#39B4E5) za tekst, ali
- *    na bijelom to daje kontrast 2,2:1. Na rollup banneru taj tekst ima 19px
- *    i više; ovdje je popis polaznika od 14px na mobitelu. Azure ostaje za
- *    naglaske, a za tekst se koristi navy - što je i token same marke
- *    (--text-link, --text-body-strong).
- * 2. TAMNA TEMA je dodana. Marka je opisuje nema - bijela je ploha za
- *    čitanje. Izvedena je iz iste plave obitelji (navy kao tlo, sky kao
- *    tekst), da stranica noću ne zasljepljuje.
+ *    na bijelom to daje kontrast 2,2:1. Na rollupu taj tekst ima 19px i više;
+ *    ovdje je popis polaznika od 13,5px. Azure ostaje za naglaske i crte.
+ * 2. TAMNA TEMA je dodana; marka je ne opisuje. Izvedena je iz iste plave
+ *    obitelji - duboko plava kao tlo, ne crna, da stranica ostane Emmettova.
+ * 3. JANTAR I CRVENA iz marke zadane su kao boje plohe, ne teksta. Za tekst
+ *    se koriste potamnjene inačice, pa upozorenje ostaje čitljivo.
  *
  * Prvo mobitel - sve se gleda na iPhoneu.
  */
@@ -25,628 +29,528 @@
   --blue: #2a81c5;
   --azure: #39b4e5;
   --sky: #93e2fa;
-  --navy-deep: #111e6e;
-  --sky-soft: #d4f3fd;
-  --sky-wash: #edfafe;
 
-  --neutral-0: #ffffff;
-  --neutral-50: #f5f8fa;
-  --neutral-100: #e9eef2;
-  --neutral-200: #d5dee5;
-  --neutral-400: #9aa8b6;
-  --neutral-600: #5c6b7d;
-  --neutral-900: #141b33;
+  --gradijent: linear-gradient(90deg, #182a93 0%, #1d46a3 28%,
+                               #2a81c5 66%, #39b4e5 100%);
 
-  --success: #1f8f63;
-  --warning: #c98a10;
-  --warning-soft: #fbf0d6;
-  --danger: #c4372f;
-  --danger-soft: #fbe3e1;
+  /* --- Uloge, svijetla tema --- */
+  --pod: #fbfcfe;
+  --ploha: #ffffff;
+  --tekst: #0d1526;
+  --tiho: #5d6b84;
+  --jos-tise: #95a1b6;
+  --crta: #e4e9f1;
+  --crta-jaka: #cfd8e5;
+  --tint: var(--navy);
+  --sjaj: rgba(24, 42, 147, .045);
 
-  /* Jantar i crvena iz marke zadane su kao boje plohe, ne teksta: #c98a10 na
-     #fbf0d6 daje 2,6:1. Za tekst se koriste potamnjene inačice (5,1:1 i
-     5,1:1), pa i upozorenje ostaje čitljivo. */
-  /* Zelena za "sve radi" - marka ima --success, ali ga nema u tamnijoj
-     varijanti za tekst, ni plohu uz njega. Izvedeni su po istom receptu kao
-     warning i danger, pa su i kontrasti isti red veličine: #176b4a na
-     #e4f4ec daje 5,70, a postojeći parovi 5,08 i 5,12. */
-  --success-text: #176b4a;
-  --success-soft: #e4f4ec;
-  --warning-text: #8a5d00;
-  --danger-text: #b32f28;
+  --pazi: #a4490b;
+  --pazi-tlo: #fdf2e6;
+  --dobro: #10694a;
+  --dobro-tlo: #e4f4ec;
+  --lose: #b3261e;
+  --lose-tlo: #fbe3e1;
 
-  --gradient: linear-gradient(180deg, #182a93 0%, #1d46a3 20.7%,
-                              #2a81c5 63.2%, #39b4e5 100%);
-  /* Puni gradijent pod bijelim tekstom pada na 4,2:1 u sredini i 2,4:1 pri
-     dnu. Uski pojas podnožja zato uzima samo njegov gornji dio. */
-  --gradient-pojas: linear-gradient(180deg, #182a93 0%, #1d46a3 100%);
-
-  /* --- Uloge --- */
-  --papir: var(--neutral-50);
-  --ploha: var(--neutral-0);
-  --ploha-marka: var(--sky);
-  --tekst: var(--neutral-900);
-  --naslov: var(--navy);
-  --tiho: var(--neutral-600);
-  --crta: var(--neutral-200);
-  --veza: var(--navy);
-  --naglasak: var(--azure);
-  --dobro: var(--success-text);
-  --dobro-ploha: var(--success-soft);
-  --pazi: var(--warning-text);
-  --pazi-ploha: var(--warning-soft);
-  --lose: var(--danger-text);
-  --lose-ploha: var(--danger-soft);
-  --na-tamnom: var(--neutral-0);
-
-  /* --- Razmaci, zaobljenja, sjene --- */
   --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
+  --r-md: 8px;
   --r-pill: 999px;
-  --sjena-1: 0 1px 2px rgb(24 42 147 / .08), 0 2px 8px rgb(24 42 147 / .06);
-  --sjena-2: 0 4px 12px rgb(24 42 147 / .10), 0 12px 32px rgb(24 42 147 / .10);
-
-  --font: "Brandon Grotesque", "Figtree", system-ui, -apple-system, sans-serif;
-  --ease: cubic-bezier(.22, .61, .36, 1);
+  --font: "Brandon Grotesque", "Figtree", ui-sans-serif, -apple-system,
+          system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) {
-    --papir: #0f1526;
-    --ploha: #18203a;
-    --ploha-marka: #111e6e;
-    --tekst: #e8f4fb;
-    --naslov: var(--sky);
-    --tiho: #9fb4c6;
-    --crta: #2b3658;
-    --veza: var(--sky);
-    --naglasak: var(--azure);
-    --pazi: #e8b55a;
-    /* U svijetloj temi dužnik stoji na kremastoj plohi - to je token same
-       marke. U tamnoj marka nema takvu plohu, a smeđa među plavima izgleda
-       kao kvar, pa se razlikuje svjetlinom unutar plave obitelji; značenje
-       nosi jantarni tekst. */
-    --pazi-ploha: #304075;
-    --lose: #f0948c;
-    --lose-ploha: #3a1d1b;
-    /* 6,43 - u rangu s --pazi (5,29) i --lose (6,80) u istoj temi */
-    --dobro: #7fd4aa;
-    --dobro-ploha: #1b4133;
-    --na-tamnom: var(--neutral-0);
-    --sjena-1: 0 1px 2px rgb(0 0 0 / .3), 0 2px 8px rgb(0 0 0 / .2);
-    --sjena-2: 0 4px 12px rgb(0 0 0 / .35), 0 12px 32px rgb(0 0 0 / .3);
+  :root {
+    --pod: #080c18;
+    --ploha: #0e1426;
+    --tekst: #e8edf6;
+    --tiho: #93a1bd;
+    --jos-tise: #6b7898;
+    --crta: #1b2340;
+    --crta-jaka: #2a3558;
+    --tint: var(--sky);
+    --sjaj: rgba(147, 226, 250, .05);
+
+    --pazi: #e8a85a;
+    --pazi-tlo: #241a0c;
+    --dobro: #4ddba4;
+    --dobro-tlo: #0c241b;
+    --lose: #ef6a60;
+    --lose-tlo: #2a1211;
   }
 }
 
 * { box-sizing: border-box; }
+html, body { margin: 0; }
 
 body {
-  margin: 0;
-  min-height: 100dvh;
+  font: 13.5px/1.45 var(--font);
+  background: var(--pod);
+  color: var(--tekst);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--papir);
-  color: var(--tekst);
-  font: 400 16px/1.5 var(--font);
-  letter-spacing: .005em;
-  -webkit-text-size-adjust: 100%;
+  position: relative;
 }
 
-/* main raste, pa gradijentni pojas uvijek sjedne na dno zaslona */
-main { padding: 16px; max-width: 760px; margin: 0 auto; width: 100%; flex: 1; }
+/* Vodeni žig. Kameleon stoji uz tablice, u mapi Marka, pa se poslužuje
+   odande - nije u repozitoriju. Preko maske, da jedna datoteka posluži i
+   svijetloj i tamnoj temi. Bez nje stranica izgleda isto, samo bez žiga. */
+.zig {
+  position: fixed;
+  right: -210px;
+  bottom: -190px;
+  width: 620px;
+  height: 735px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .028;
+  background: var(--tint);
+  -webkit-mask: var(--kameleon) no-repeat center / contain;
+  mask: var(--kameleon) no-repeat center / contain;
+}
+@media (prefers-color-scheme: dark) { .zig { opacity: .042; } }
 
-/* --- Zaglavlje: sky tlo s wordmarkom lijevo, kao na rollupu --- */
+main {
+  padding: 0 16px 60px;
+  max-width: 1060px;
+  margin: 0 auto;
+  width: 100%;
+  flex: 1;
+  position: relative;
+  z-index: 1;
+}
 
+/* ——— zaglavlje ——— */
 .vrh {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 16px;
-  background: var(--ploha-marka);
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 46px;
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--pod) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  max-width: 1060px;
+  margin: 0 auto;
+  width: 100%;
 }
-
+/* Nit marke. Jedino mjesto gdje gradijent ide preko cijele širine. */
+.vrh::after {
+  content: "";
+  position: absolute;
+  left: 16px; right: 16px; bottom: 0;
+  height: 2px;
+  background: var(--gradijent);
+}
 .znak {
-  font-weight: 700;
-  letter-spacing: .06em;
-  color: var(--navy);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  letter-spacing: .15em;
+  font-size: 11px;
+  color: var(--tint);
   text-decoration: none;
-  font-size: 16px;
+  flex: none;
 }
-
-.vrh nav { display: flex; gap: 14px; margin-left: auto; flex-wrap: wrap; }
-.vrh nav a { color: var(--navy); opacity: .72; text-decoration: none; font-size: 14px; }
-.vrh nav a.tu { opacity: 1; font-weight: 700; }
-
-/* Odjava ide kroz POST (da te tuda stranica ne moze odjaviti), pa je tipka,
-   a ne veza - ali izgleda isto kao ostalo u navigaciji. */
+.znak img { height: 15px; width: auto; display: block; }
+.znak .zig-mali {
+  width: 14px; height: 16px; flex: none;
+  background: var(--tint);
+  -webkit-mask: var(--kameleon) no-repeat center / contain;
+  mask: var(--kameleon) no-repeat center / contain;
+}
+.vrh nav { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.vrh nav a {
+  color: var(--tiho);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 2px 0;
+  border-bottom: 2px solid transparent;
+}
+.vrh nav a.tu { color: var(--tekst); font-weight: 600; border-bottom-color: var(--azure); }
 .vrh nav form { display: inline; margin: 0; }
 .vrh nav button {
-  background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
-  font: inherit; font-size: 14px; color: var(--navy); opacity: .72;
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: 13px var(--font); color: var(--tiho);
 }
+.vrh nav button:hover { color: var(--tint); }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .znak,
-  :root:not([data-tema="light"]) .vrh nav a,
-  :root:not([data-tema="light"]) .vrh nav button { color: var(--sky); }
+/* ——— naslovi ——— */
+h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  margin: 22px 0 3px;
 }
-
-/* --- Traka stanja (stranica Stanje) ---
-   Je li sve u redu je najvazniji podatak na toj stranici, a stajao je kao
-   obicna siva recenica. Sad se vidi s vrha, bez citanja. */
-
-.stanje-traka {
-  border-radius: var(--r-lg);
-  padding: 14px 16px;
-  margin: 12px 0 4px;
-  font-size: 15px;
-}
-.stanje-traka strong { font-weight: 700; }
-.stanje-traka.dobro { background: var(--dobro-ploha); color: var(--dobro); }
-.stanje-traka.lose { background: var(--lose-ploha); color: var(--lose); }
-
-.putevi { margin-top: 14px; }
-.putevi summary {
-  font-size: 13px;
-  color: var(--veza);
-  cursor: pointer;
+h2 {
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--jos-tise);
+  margin: 30px 0 0;
+  padding: 0 0 7px;
+  position: relative;
 }
-.putevi code { font-size: 12px; word-break: break-all; }
-
-/* --- Dugovi po tecaju (stranica Uplate) ---
-   Prije je svaki duznik bio na jantarnoj plohi. Na dvadesetak ljudi to je
-   zid jedne boje, a jantarna prestane znaciti upozorenje. Sada je ploha
-   bijela, a boju nosi samo tecaj kojem je rok uplate prosao. */
-
-.skupina {
-  background: var(--ploha);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sjena-1);
-  padding: 12px 14px 4px;
-  margin-bottom: 10px;
+h2::after {
+  content: "";
+  position: absolute;
+  left: 0; bottom: 0; width: 100%; height: 1px;
+  background: linear-gradient(90deg, var(--crta-jaka), var(--crta) 22%, var(--crta));
 }
-.skupina.kasni { background: var(--pazi-ploha); box-shadow: none; }
-.skupina-vrh { display: flex; align-items: baseline; gap: 10px; }
-.skupina-ime { font-weight: 700; color: var(--naslov); text-decoration: none; }
-.skupina-zbroj {
-  margin-left: auto;
-  font-weight: 700;
-  color: var(--naslov);
-  font-variant-numeric: tabular-nums;
+h2 .uz {
+  float: right; font-weight: 500; letter-spacing: 0;
+  text-transform: none; font-size: 11.5px;
 }
-/* Jantarno je rezervirano za ono sto stvarno kasni - dug sam po sebi nije
-   upozorenje, nego podatak. */
-.skupina-zbroj.kasni { color: var(--pazi); }
-.skupina-detalj { font-size: 13px; margin-top: 2px; }
+/* Sitni dodatak unutar naslova (datum, brojka) nosi isti ton kao i naslov. */
+h2 .tiho { font-size: inherit; color: inherit; font-weight: inherit; }
+h3 { font-size: 13.5px; font-weight: 700; margin: 18px 0 2px; }
+section { margin-bottom: 4px; }
 
-/* Ime i iznos u prvom retku, tipke u drugom. S dvije tipke u istom retku
-   ime i adresa su se na mobitelu lomili nasred rijeci. */
-.duznik {
+/* ——— brojke ——— */
+.plocice {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--crta);
-  margin-top: 8px;
+  gap: 28px;
+  margin: 20px 0 4px;
+  align-items: flex-end;
+  padding: 0;
+  list-style: none;
 }
-.duznik:first-of-type { margin-top: 10px; }
-.duznik-podaci { flex: 1 1 60%; min-width: 0; }
-.duznik form { margin: 0; }
-/* Tipke pocinju novi redak i drze se desne strane, pod iznosom. */
-.duznik-tipke {
-  flex: 1 0 100%;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.duznik-ime { font-weight: 700; color: var(--naslov); font-size: 15px; }
-.duznik-novac {
-  text-align: right;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.duznik-novac span { display: block; }
-
-/* --- Podnožje: uski gradijentni pojas, bijeli tekst u sredini --- */
-
-/* Podnozje nosi jednu sitnicu - vrijeme zadnje snimke. Prije je to bio
-   tamnoplavi pojas preko cijele sirine, tezina koja ne odgovara vaznosti. */
-footer {
-  margin: 28px 0 20px;
-  padding: 0 16px;
-  text-align: center;
-  color: var(--tiho);
-  font-size: 12px;
-}
-
-h1 { font: 700 24px/1.12 var(--font); color: var(--naslov); margin: 4px 0 2px; }
-h2 { font: 700 17px/1.12 var(--font); color: var(--naslov); margin: 28px 0 10px; }
-h3 { font: 700 15px/1.2 var(--font); color: var(--naslov); margin: 18px 0 8px; }
-
-a { color: var(--veza); }
-.tiho { color: var(--tiho); font-size: 14px; }
-code {
-  font-size: 13px;
-  background: var(--sky-wash);
-  color: var(--navy);
-  padding: 1px 6px;
-  border-radius: var(--r-sm);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) code { background: #1d2947; color: var(--sky); }
-}
-
-/* --- Trake --- */
-
-.traka {
-  padding: 10px 14px;
-  border-radius: var(--r-md);
-  font-size: 14px;
-  margin: 0 0 16px;
-}
-.traka.lose { background: var(--lose-ploha); color: var(--lose); }
-.traka.pazi, .traka.radi { background: var(--pazi-ploha); color: var(--pazi); }
-
-/* --- Pločice --- */
-
-.plocice {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin: 14px 0 4px;
-}
-
 .plocica {
-  background: var(--ploha);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sjena-1);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  min-width: 92px;
   text-decoration: none;
   color: inherit;
+  display: block;
 }
 .plocica .broj {
-  font: 700 24px/1.1 var(--font);
-  color: var(--naslov);
-  font-variant-numeric: tabular-nums;
-}
-.plocica .natpis { font-size: 13px; color: var(--tiho); }
-.plocica.pazi { background: var(--pazi-ploha); box-shadow: none; }
-.plocica.pazi .broj, .plocica.pazi .natpis { color: var(--pazi); }
-.plocica.lose { background: var(--lose-ploha); box-shadow: none; }
-.plocica.lose .broj, .plocica.lose .natpis { color: var(--lose); }
-
-@media (min-width: 560px) {
-  .plocice { grid-template-columns: repeat(4, 1fr); }
-}
-
-/* --- Kartice tečajeva --- */
-
-.kartica {
   display: block;
-  background: var(--ploha);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sjena-1);
-  padding: 14px;
-  margin-bottom: 10px;
-  text-decoration: none;
-  color: inherit;
-  transition: box-shadow var(--dur, 200ms) var(--ease);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.03em;
 }
-.kartica:active { box-shadow: var(--sjena-2); }
-.kartica-vrh { display: flex; align-items: center; gap: 8px; }
-.kartica-vrh strong { color: var(--naslov); }
-.kartica-red { font-size: 14px; margin-top: 2px; }
-/* Brojke u svom retku, ne natrpane uz datum: prijavljeni i uplaceno su
-   dvije razlicite stvari, a dug je treca i nosi boju. Cijela kartica je
-   poveznica, pa redak "Polaznici i slanje" vise ne treba. */
-.kartica-brojke {
-  display: flex;
-  gap: 16px;
-  margin-top: 6px;
-  font-size: 14px;
-  color: var(--tiho);
-  flex-wrap: wrap;
+.plocica.vodeca .broj {
+  background: var(--gradijent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
-.kartica-brojke strong {
-  color: var(--naslov);
-  font-variant-numeric: tabular-nums;
+.plocica.pazi .broj { color: var(--pazi); }
+.plocica.lose .broj { color: var(--lose); }
+.plocica .natpis {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--jos-tise);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  margin-top: 5px;
 }
-.kartica-dug { margin-top: 4px; font-size: 14px; color: var(--pazi); font-weight: 500; }
+a.plocica:hover .natpis { color: var(--tint); }
 
+/* ——— traka naplate ——— */
+.napredak { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.sipka {
+  width: 62px; height: 5px; border-radius: var(--r-pill);
+  background: var(--crta); overflow: hidden; flex: none;
+}
+.sipka i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gradijent); }
+.sipka.manjka i { background: linear-gradient(90deg, #a4490b, #d98324); }
+.omjer { font-size: 11.5px; color: var(--tiho); white-space: nowrap; min-width: 32px; text-align: right; }
+
+/* ——— tablice ——— */
+.tabl { width: 100%; border-collapse: collapse; }
+.tabl th {
+  font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--jos-tise); text-align: left; padding: 9px 10px; white-space: nowrap;
+}
+.tabl th.d, .tabl td.d { text-align: right; }
+.tabl td { padding: 9px 10px; border-top: 1px solid var(--crta); vertical-align: middle; }
+.tabl tbody tr:hover { background: var(--sjaj); }
+.tabl tr.duzan td:first-child { box-shadow: inset 3px 0 0 0 var(--azure); }
+/* Tko nije nastavio na sljedeći modul: siva crta, da se razlikuje od duga. */
+.tabl tr.bez-dalje td:first-child { box-shadow: inset 3px 0 0 0 var(--crta-jaka); }
+.tabl .kod { font-weight: 600; font-size: 14px; }
+.tabl .kod a { color: inherit; text-decoration: none; }
+.tabl .kod a:hover { color: var(--tint); }
+.novac { font-weight: 600; white-space: nowrap; }
+/* Mail i telefon su veze, ali u popisu ne smiju vikati - plava i podcrta
+   ovdje bi razbile stupac. Podcrta se vrati kad pređeš mišem. */
+.tabl td.tiho a, .redak-detalj a { color: var(--tiho); text-decoration: none; }
+.tabl td.tiho a:hover, .redak-detalj a:hover { color: var(--tint); text-decoration: underline; }
+.manjak { color: var(--pazi); font-weight: 700; white-space: nowrap; }
+
+/* ——— inicijali ——— */
+.osoba { display: flex; align-items: center; gap: 10px; }
+.inic {
+  width: 26px; height: 26px; border-radius: var(--r-md); flex: none;
+  display: grid; place-items: center;
+  font-size: 10.5px; font-weight: 700; color: #fff; background: var(--gradijent);
+}
+@media (prefers-color-scheme: dark) { .inic { color: #07101d; } }
+.inic.duzan { background: linear-gradient(135deg, #a4490b, #d98324); }
+
+/* ——— značke ——— */
 .znacka {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--tiho);
-  border: 1px solid var(--crta);
-  border-radius: var(--r-pill);
-  padding: 2px 10px;
+  display: inline-block; font-size: 11px; font-weight: 600;
+  padding: 3px 9px; border-radius: var(--r-pill);
+  background: var(--crta); color: var(--tiho); white-space: nowrap;
+}
+.znacka.sada { background: var(--gradijent); color: #fff; }
+.znacka.blizu { background: var(--pazi-tlo); color: var(--pazi); }
+.znacka.tiha { background: transparent; color: var(--jos-tise); padding-left: 0; padding-right: 0; }
+
+/* ——— tipke ——— */
+.tipke { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.tipke.uz-ime { margin-top: 0; justify-content: flex-end; }
+.tipka, .tipke button, button.tipka {
+  font: 600 12.5px/1 var(--font);
+  padding: 9px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--crta-jaka);
+  background: var(--ploha);
+  color: var(--tekst);
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
 }
-.znacka.sada { color: var(--navy); border-color: var(--azure); background: var(--sky-wash); }
-.znacka.tiha { margin-left: 6px; }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .znacka.sada {
-    color: var(--sky); background: #1d2947; }
+.tipka:hover { border-color: var(--azure); color: var(--tint); }
+.tipka.glavna { background: var(--gradijent); border-color: transparent; color: #fff; }
+.tipka.glavna:hover { color: #fff; filter: brightness(1.08); }
+.tipka.tiha { color: var(--jos-tise); border-color: var(--crta); }
+.tipka.opasna { color: var(--lose); border-color: var(--crta-jaka); }
+.tipka.opasna:hover { border-color: var(--lose); }
+.tipka.mala { font-size: 11.5px; padding: 6px 10px; }
+.tipka[disabled], .tipka:disabled { color: var(--jos-tise); border-color: var(--crta); cursor: default; }
+/* Tipke uz redak se pojave kad pređeš mišem; redak koji nešto traži ih drži
+   stalno, a na dodir ih svi drže - ondje miša nema. */
+@media (hover: hover) {
+  tbody tr .tipke.uz-ime, .redak .tipke.uz-ime { opacity: 0; transition: opacity .12s; }
+  tbody tr:hover .tipke.uz-ime, tbody tr:focus-within .tipke.uz-ime,
+  tbody tr.duzan .tipke.uz-ime,
+  .redak:hover .tipke.uz-ime, .redak:focus-within .tipke.uz-ime,
+  .redak.duzan .tipke.uz-ime { opacity: 1; }
 }
 
-/* --- Redovi (polaznici, uplate, greške) --- */
-
+/* ——— redovi izvan tablica (stanje, poruke, otkazivanje) ——— */
 .redak {
-  background: var(--ploha);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sjena-1);
-  padding: 12px 14px;
-  margin-bottom: 8px;
+  padding: 9px 0;
+  border-top: 1px solid var(--crta);
 }
-/* Marka izrijekom zabranjuje kartice s obojenim rubom slijeva, pa se onaj
-   tko nešto duguje označava plohom, ne crtom. */
-.redak.duzan { background: var(--pazi-ploha); box-shadow: none; }
+.redak.duzan { box-shadow: inset 3px 0 0 0 var(--azure); padding-left: 11px; }
+.redak.bez-dalje { box-shadow: inset 3px 0 0 0 var(--crta-jaka); padding-left: 11px; }
+.redak-glava { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.redak-podaci { flex: 1 1 60%; min-width: 0; }
+.redak-ime { font-weight: 600; font-size: 14px; }
+.redak-detalj { font-size: 12.5px; color: var(--tiho); }
+.redak-detalj a { color: var(--tiho); }
+.redak-novac { font-weight: 600; white-space: nowrap; }
 
-/* Polaznik koji jos nije presao na sljedeci modul. Traka s lijeva, a ne
-   druga pozadina: dio njih su i duznici, pa bi se dvije plohe potukle.
-   Boja je iz marke, ne upozoravajuca - nenastavak nije greska nego podatak
-   koga jos treba pozvati. */
-.redak.bez-dalje { border-left: 3px solid var(--azure); padding-left: 11px; }
-/* Greska koju je kasniji prolaz istog posla presao bez problema. Ostaje na
-   popisu, ali u sivom: crveno je rezervirano za ono sto jos ceka covjeka,
-   inace stranica puna crvenog prestane bilo sto znaciti. */
-.redak.presao .greska { color: var(--tiho); }
+/* ——— uplate: skupine i dužnici ——— */
+.skupina { margin-top: 18px; }
+.skupina.kasni .skupina-ime { color: var(--pazi); }
+.skupina-vrh { display: flex; align-items: baseline; gap: 10px; }
+.skupina-ime { font-weight: 700; font-size: 15px; color: var(--tekst); text-decoration: none; }
+.skupina-ime:hover { color: var(--tint); }
+.skupina-zbroj { margin-left: auto; font-weight: 700; }
+.skupina-zbroj.kasni { color: var(--pazi); }
+.skupina-detalj { font-size: 12.5px; margin-top: 2px; color: var(--tiho); }
+.duznik {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 9px 0 9px 11px; border-top: 1px solid var(--crta);
+  box-shadow: inset 3px 0 0 0 var(--azure);
+}
+.duznik:first-of-type { margin-top: 8px; }
+.duznik-podaci { flex: 1 1 55%; min-width: 0; }
+.duznik-ime { font-weight: 600; font-size: 14px; }
+.duznik-novac { white-space: nowrap; }
+.duznik-novac span { display: block; }
+.duznik-novac span:first-child { color: var(--pazi); font-weight: 700; }
+.duznik-novac span + span { font-size: 11.5px; color: var(--jos-tise); }
+.duznik-tipke { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.duznik form { margin: 0; }
 
-.redak-ime { font-weight: 700; color: var(--naslov); }
-.redak-detalj { font-size: 13px; margin-top: 2px; word-break: break-word; }
-.redak-novac { font-size: 14px; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.pazi-tekst { color: var(--pazi); font-weight: 500; }
+/* ——— trake stanja ——— */
+.traka {
+  padding: 9px 12px; border-radius: var(--r-md); font-size: 13px;
+  margin: 14px 0 0; border: 1px solid transparent;
+}
+.traka.lose { background: var(--lose-tlo); color: var(--lose); border-color: var(--lose-tlo); }
+.traka.pazi, .traka.radi { background: var(--pazi-tlo); color: var(--pazi); }
+.traka.dobro { background: var(--dobro-tlo); color: var(--dobro); }
+.stanje-traka {
+  padding: 11px 14px; border-radius: var(--r-md); margin: 18px 0 0; font-size: 14px;
+}
+.stanje-traka.dobro { background: var(--dobro-tlo); color: var(--dobro); }
+.stanje-traka.lose { background: var(--lose-tlo); color: var(--lose); }
+.stanje-traka strong { font-weight: 700; }
 
-.redak-glava { display: flex; align-items: flex-start; gap: 10px; }
-.redak-podaci { flex: 1; min-width: 0; }
-
-.greska {
-  margin: 6px 0 0;
-  font-size: 12px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--lose);
+/* ——— sitno ——— */
+.tiho { color: var(--tiho); font-size: 13px; }
+.pazi-tekst { color: var(--pazi); font-weight: 600; }
+.popis { padding-left: 18px; margin: 8px 0 0; }
+.popis li { margin-bottom: 4px; }
+.upozorenje { color: var(--pazi); }
+.greska { color: var(--lose); }
+.parovi { display: grid; grid-template-columns: auto 1fr; gap: 5px 18px; margin: 14px 0 0; font-size: 12.5px; }
+.parovi dt { color: var(--jos-tise); font-weight: 500; }
+.parovi dd { margin: 0; }
+.putevi { margin-top: 14px; }
+.putevi summary { cursor: pointer; font-size: 12.5px; color: var(--tiho); }
+.putevi code { font-size: 12px; word-break: break-all; }
+code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; background: var(--sjaj); padding: 1px 5px; border-radius: 4px;
 }
-
-.popis { margin: 0; padding-left: 20px; font-size: 14px; }
-.popis .upozorenje { color: var(--pazi); margin-bottom: 4px; }
-
-/* --- Parovi naziv/vrijednost --- */
-
-.parovi { margin: 0; }
-.parovi dt { font-size: 13px; color: var(--tiho); margin-top: 12px; }
-.parovi dd { margin: 2px 0 0; font-size: 14px; word-break: break-word; }
-
-/* --- Tipke: pilule, kao i oznake --- */
-
-.tipke { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
-.tipke form { margin: 0; }
-
-.tipka {
-  display: inline-block;
-  font: 700 15px/1.2 var(--font);
-  padding: 11px 20px;
-  border: 1.5px solid var(--navy);
-  border-radius: var(--r-pill);
-  background: var(--ploha);
-  color: var(--navy);
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--dur, 200ms) var(--ease),
-              transform var(--dur, 120ms) var(--ease);
-}
-.tipka:active { transform: scale(.97); }
-.tipka.glavna { background: var(--navy); border-color: var(--navy); color: var(--na-tamnom); }
-.tipka.glavna:active { background: var(--navy-deep); }
-.tipka.tiha { border-color: var(--crta); color: var(--tiho); }
-.tipka.opasna { background: var(--danger); border-color: var(--danger); color: var(--neutral-0); }
-.tipka.mala { font-size: 13px; padding: 8px 14px; }
-
-.tipke.uz-ime {
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 6px;
-  margin: 0;
-  align-items: stretch;
-}
-.tipke.uz-ime .tipka { text-align: center; white-space: nowrap; }
-.tipke.uske { margin: 8px 0 0; gap: 6px; }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .tipka { border-color: var(--sky); color: var(--sky); }
-  :root:not([data-tema="light"]) .tipka.glavna {
-    background: var(--sky); border-color: var(--sky); color: var(--navy); }
-  :root:not([data-tema="light"]) .tipka.tiha { border-color: var(--crta); color: var(--tiho); }
-  :root:not([data-tema="light"]) .tipka.opasna {
-    background: var(--danger); border-color: var(--danger); color: var(--neutral-0); }
-}
-
-/* --- Ishod zadnjeg posla --- */
-
-.ishod {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--sky-wash);
-}
-.ishod.lose { background: var(--lose-ploha); }
-.ishod pre {
-  margin: 6px 0 0;
-  font-size: 12px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  max-height: 40vh;
-  overflow: auto;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .ishod { background: #1a2340; }
-}
-
-/* --- Polja obrasca --- */
-
-.polje { display: block; margin: 14px 0; font-size: 13px; color: var(--tiho); }
+a { color: var(--tint); }
+.ishod { margin: 14px 0 0; font-size: 13px; }
+.ishod.presao, .ishod.dobro { color: var(--dobro); }
+.ishod.odbijeno, .ishod.lose { color: var(--lose); }
+.polje { display: block; margin: 14px 0 0; }
+.polje span { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--jos-tise); margin-bottom: 5px; }
 .polje input, .polje textarea, .polje select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  font: 400 16px/1.5 var(--font);
-  padding: 11px 14px;
-  border: 1px solid var(--crta);
-  border-radius: var(--r-md);
-  background: var(--ploha);
-  color: var(--tekst);
+  width: 100%; padding: 9px 11px; border: 1px solid var(--crta-jaka);
+  border-radius: 7px; background: var(--ploha); color: var(--tekst);
+  font: 13.5px/1.45 var(--font);
 }
-.polje input:disabled { color: var(--tiho); background: var(--papir); }
-.polje textarea { resize: vertical; }
-.polje select { appearance: none; }
+.polje textarea { min-height: 220px; resize: vertical; }
+.polje input:focus, .polje textarea:focus { outline: 2px solid var(--azure); outline-offset: -1px; }
+.polje input:disabled { color: var(--tiho); background: var(--pod); }
 
-:focus-visible {
-  outline: none;
-  border-color: var(--azure);
-  box-shadow: 0 0 0 3px var(--sky-soft);
-}
-
-/* --- Pregled poruke s popunjenim oznakama --- */
-
-.pregled {
-  margin: 14px 0;
-  padding: 14px;
-  border-radius: var(--r-lg);
-  background: var(--sky-wash);
-}
-.pregled summary { font-size: 13px; color: var(--tiho); cursor: pointer; }
-.pregled-naslov { margin-top: 10px; font-weight: 700; color: var(--naslov); word-break: break-word; }
-.pregled pre {
-  margin: 8px 0 0;
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .pregled { background: #1a2340; }
-}
-
-/* --- Prijava --- */
-
+/* ——— prijava ——— */
 .prijava {
-  max-width: 340px;
-  margin: 10vh auto 0;
-  background: var(--ploha);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sjena-2);
-  padding: 28px 22px;
+  max-width: 320px;
+  margin: 13vh auto 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .prijava h1 {
-  letter-spacing: .06em;
-  color: var(--naslov);
-  text-align: center;
   margin: 0;
-  font-size: 26px;
+  text-align: center;
+  font-size: 24px;
+  letter-spacing: -.01em;
 }
-.prijava > .tiho { text-align: center; margin: 0 0 8px; }
-.prijava label { display: flex; flex-direction: column; gap: 4px; font-size: 13px;
-                 color: var(--tiho); }
+.prijava > .tiho { text-align: center; margin: -6px 0 4px; }
+.prijava label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--tiho);
+}
 .prijava input {
   font: 400 16px/1.5 var(--font);
-  padding: 11px 14px;
-  border: 1px solid var(--crta);
-  border-radius: var(--r-md);
+  padding: 10px 12px;
+  border: 1px solid var(--crta-jaka);
+  border-radius: var(--r-sm);
   background: var(--ploha);
   color: var(--tekst);
 }
+.prijava input:focus { outline: 2px solid var(--azure); outline-offset: -1px; }
 .prijava button {
-  margin-top: 6px;
-  font: 700 16px/1.2 var(--font);
-  padding: 13px;
+  margin-top: 4px;
+  font: 700 15px/1.2 var(--font);
+  padding: 12px;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: var(--navy);
-  color: var(--na-tamnom);
+  color: #fff;
   cursor: pointer;
 }
-.prijava button:active { background: var(--navy-deep); transform: scale(.97); }
+.prijava button:hover { background: var(--indigo); }
+.prijava button:active { transform: translateY(1px); }
+.znak-veliki { display: block; margin: 0 auto 18px; max-width: 200px; }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .prijava button { background: var(--sky); color: var(--navy); }
+footer {
+  padding: 22px 16px calc(22px + env(safe-area-inset-bottom));
+  font-size: 11.5px; color: var(--jos-tise); text-align: center;
+  position: relative; z-index: 1;
 }
 
-/* Zaglavlje je ljepljivo, pa bi pokrilo naslov odjeljka na koji se skoči
-   preko sidra (#greske). Ovo ostavi mjesta iznad. */
-section[id] { scroll-margin-top: 64px; }
-
-/* --- Pravi Brandon Grotesque, ako je na serveru ---------------------------
- *
- * Datoteke stoje u mapi 'Marka' uz tablice, izvan gita: font je komercijalan
- * (HVD Fonts), a ovaj repozitorij je javan. Ako ih nema, /marka/ vrati 404 i
- * preglednik ostane na Figtreeju - bez greške, bez praznog teksta.
- */
-
-@font-face {
-  font-family: "Brandon Grotesque";
-  src: url("/marka/BrandonGrotesque-Regular.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Brandon Grotesque";
-  src: url("/marka/BrandonGrotesque-Medium.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Brandon Grotesque";
-  src: url("/marka/BrandonGrotesque-Bold.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* --- Wordmark --- */
-
-.znak picture, .znak img { display: block; }
-.znak img { height: 17px; width: auto; }
-.znak-veliki { margin: 0 auto 4px; }
-.znak-veliki img { height: 30px; width: auto; display: block; margin: 0 auto; }
-
-/* --- Kvačice (odabir primatelja) --- */
-
+/* ——— kvačice (odabir primatelja) ——— */
 .kvacica {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  background: var(--ploha);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sjena-1);
-  padding: 12px 14px;
-  margin-bottom: 6px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--crta);
   cursor: pointer;
 }
-.kvacica input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--navy); }
+.kvacica:hover { background: var(--sjaj); }
+.kvacica input {
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: var(--tint);
+  flex: none;
+}
 .kvacica .redak-ime, .kvacica .redak-detalj { display: block; }
+.kvacica .redak-ime { font-weight: 600; }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="light"]) .kvacica input { accent-color: var(--sky); }
+/* ——— pregled poruke s popunjenim oznakama ——— */
+.pregled {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--crta);
+  border-left: 3px solid var(--tint);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  background: var(--sjaj);
+}
+.pregled summary {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--tiho);
+  cursor: pointer;
+}
+.pregled summary:hover { color: var(--tint); }
+.pregled-naslov {
+  margin-top: 12px;
+  font-weight: 700;
+  color: var(--tekst);
+  word-break: break-word;
+}
+.pregled pre {
+  margin: 8px 0 0;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--tekst);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ——— uski zaslon ——— */
+@media (max-width: 640px) {
+  main { padding-left: 12px; padding-right: 12px; }
+  .vrh { padding-left: 12px; padding-right: 12px; gap: 12px; }
+  .vrh::after { left: 12px; right: 12px; }
+  .vrh nav { gap: 12px; }
+  .sakrij-usko { display: none; }
+  .tabl td, .tabl th { padding-left: 4px; padding-right: 4px; }
+  .plocice { gap: 18px 26px; }
+  .plocica .broj { font-size: 24px; }
+  h1 { font-size: 22px; }
+  /* Tipke uz redak samo ondje gdje nešto treba; ostalo se otvara na tečaju. */
+  .tabl tbody tr:not(.duzan) .tipke.uz-ime { display: none; }
+  .tipke.uz-ime { gap: 4px; }
+  .tipke.uz-ime .tipka { padding: 6px 9px; font-size: 11.5px; }
+  .tipke.uz-ime .tipka.tiha { display: none; }
+  .duznik-tipke { margin-left: 0; width: 100%; }
+  .zig { right: -150px; bottom: -120px; width: 380px; height: 450px; }
 }

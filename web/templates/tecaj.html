@@ -7,8 +7,10 @@
 <p class="tiho">{{ tecaj.datumi }} · {{ tecaj.instruktor }} · {{ tecaj.datoteka }}</p>
 
 <div class="plocice">
-  <div class="plocica"><span class="broj">{{ tecaj.polaznika }}</span><span class="natpis">polaznika</span></div>
-  <div class="plocica"><span class="broj">{{ tecaj.uplaceno|eur }}</span><span class="natpis">uplaćeno</span></div>
+  <div class="plocica vodeca"><span class="broj">{{ tecaj.uplaceno|eur }}</span>
+    <span class="natpis">uplaćeno</span></div>
+  <div class="plocica"><span class="broj">{{ tecaj.polaznika }}</span>
+    <span class="natpis">polaznika</span></div>
   <div class="plocica {% if tecaj.duznika %}pazi{% endif %}">
     <span class="broj">{{ tecaj.duznika }}</span><span class="natpis">nije platilo</span></div>
   {% if dalje_tecaj %}
@@ -191,28 +193,37 @@
     značku <span class="znacka tiha">nastavio</span>; ostali su označeni
     plavom crtom s lijeva.</p>
   {% endif %}
-  {% for p in tecaj.polaznici %}
-  <div class="redak {% if p.manjka > 0 %}duzan{% endif %}
-       {%- if p.nastavio is false %} bez-dalje{% endif %}">
-    <div class="redak-glava">
-      <div class="redak-podaci">
-        <div class="redak-ime">
-          {{ loop.index }}. {{ p.ime }}
-          {% if p.nr %}<span class="znacka tiha">{{ p.nr }}</span>{% endif %}
-          {% if p.nastavio %}<span class="znacka tiha">nastavio</span>{% endif %}
-        </div>
-        <div class="redak-detalj tiho">
-          {% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% else %}bez adrese{% endif %}
-          {% if p.mobitel %}· <a href="tel:{{ p.mobitel }}">{{ p.mobitel }}</a>{% endif %}
-        </div>
-        <div class="redak-novac">
-          {{ p.uplaceno|eur }}
-          {% if p.manjka > 0 %}<span class="pazi-tekst">manjka {{ p.manjka|eur }}</span>{% endif %}
-        </div>
-        {% if p.biljeska %}<div class="redak-detalj">{{ p.biljeska }}</div>{% endif %}
-      </div>
-      {% if not radi %}
-      <div class="tipke uz-ime">
+  <table class="tabl">
+    <thead>
+      <tr><th>Polaznik</th><th class="sakrij-usko">Kontakt</th>
+        <th class="d">Uplata</th><th class="d"></th></tr>
+    </thead>
+    <tbody>
+      {% for p in tecaj.polaznici %}
+      <tr class="{% if p.manjka > 0 %}duzan{% endif %}
+          {%- if p.nastavio is false %} bez-dalje{% endif %}">
+        <td>
+          <span class="osoba">
+            <span class="inic {% if p.manjka > 0 %}duzan{% endif %}">{{ p.ime|inicijali }}</span>
+            <span>
+              <span class="redak-ime">{{ p.ime }}</span>
+              {% if p.nr %}<span class="znacka tiha">{{ p.nr }}</span>{% endif %}
+              {% if p.nastavio %}<span class="znacka tiha">nastavio</span>{% endif %}
+              {% if p.biljeska %}<span class="redak-detalj">{{ p.biljeska }}</span>{% endif %}
+            </span>
+          </span>
+        </td>
+        <td class="tiho sakrij-usko">
+          {% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>
+          {%- else %}bez adrese{% endif %}
+          {%- if p.mobitel %}<br><a href="tel:{{ p.mobitel }}">{{ p.mobitel }}</a>{% endif %}
+        </td>
+        <td class="d {% if p.manjka > 0 %}manjak{% else %}novac{% endif %}">
+          {% if p.manjka > 0 %}manjka {{ p.manjka|eur }}{% else %}{{ p.uplaceno|eur }}{% endif %}
+        </td>
+        <td class="d">
+          {% if not radi %}
+<div class="tipke uz-ime">
         {% if p.manjka > 0 and p.email %}
         <a class="tipka mala" href="{{ url_for('podsjetnik', oznaka=tecaj.oznaka,
            broj=loop.index0) }}">Podsjetnik</a>
@@ -244,10 +255,12 @@
         <a class="tipka mala tiha" href="{{ url_for('otkazi', oznaka=tecaj.oznaka,
            broj=loop.index0) }}">Otkazao</a>
       </div>
-      {% endif %}
-    </div>
-  </div>
-  {% endfor %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 </section>
 
 <section>

@@ -300,7 +300,8 @@ def ugradi_token():
     return {"token": token() if session.get("prijavljen") else "",
             "ima_wordmark": (marka / "wordmark-navy.svg").is_file(),
             "ima_znak": (marka / "znak.svg").is_file(),
-            "ima_znak_png": (marka / "znak-180.png").is_file()}
+            "ima_znak_png": (marka / "znak-180.png").is_file(),
+            "ima_kameleon": (marka / "kameleon.svg").is_file()}
 
 
 @app.template_filter("mnozina")
@@ -311,6 +312,20 @@ def filtar_mnozina(koliko, jedan, dva, pet):
     Pravilo je isto ono iz predlosci.broj_rijecima, da se ne razilaze."""
     import predlosci
     return predlosci.broj_rijecima(koliko, jedan, dva, pet)
+
+
+@app.template_filter("inicijali")
+def filtar_inicijali(ime):
+    """'Ana Marija Plazibat' -> 'AP'. Prvo slovo imena i prvo slovo prezimena.
+
+    Služi samo za kvadratić uz polaznika, da dugačak popis dobije ritam i da
+    oko lakše nađe red. Za jednu riječ vraća jedno slovo, za prazno ništa."""
+    dijelovi = [d for d in str(ime or "").split() if d]
+    if not dijelovi:
+        return ""
+    if len(dijelovi) == 1:
+        return dijelovi[0][0].upper()
+    return (dijelovi[0][0] + dijelovi[-1][0]).upper()
 
 
 @app.template_filter("vrijeme")
@@ -420,6 +435,9 @@ MARKA = {
     # PNG - SVG ondje jednostavno ne radi.
     "znak.svg": "image/svg+xml",
     "znak-180.png": "image/png",
+    # Sam kameleon, bez podloge, za vodeni žig u dnu stranice. Koristi se
+    # kao CSS maska, pa jedna datoteka posluži i svijetloj i tamnoj temi.
+    "kameleon.svg": "image/svg+xml",
     "BrandonGrotesque-Regular.otf": "font/otf",
     "BrandonGrotesque-Medium.otf": "font/otf",
     "BrandonGrotesque-Bold.otf": "font/otf",
