@@ -16,18 +16,7 @@
 </div>
 {% endmacro %}
 
-<h1>Termini</h1>
-<p class="tiho">Datum tečaja stoji u ćeliji C6 njegove tablice i iz nje ga
-  čita sve ostalo — podsjetnici, pozivi, potvrdnice, tiskara, izvještaj
-  centrali. Ovdje ga mijenjaš bez otvaranja Excela.</p>
-
-<h2>Aktivni tečajevi <span class="uz">{{ tecajevi|length }}</span></h2>
-
-{% if not tecajevi %}
-<p class="tiho">Nema nijedne tablice u obradi.</p>
-{% endif %}
-
-{% for t in tecajevi %}
+{% macro redak_tecaja(t) %}
 <form class="termin {% if t.stanje == 'prosao' %}prosli{% endif %}"
       method="post" action="{{ url_for('izmijeni_tecaj', oznaka=t.oznaka) }}">
   <input type="hidden" name="token" value="{{ token }}">
@@ -60,7 +49,7 @@
       </select>
     </label>
     <label class="polje">Grad
-      <input name="mjesto" value="{{ t.mjesto }}" maxlength="60">
+      <input name="mjesto" value="{{ t.mjesto }}" maxlength="60" list="gradovi">
     </label>
   </div>
 
@@ -78,7 +67,62 @@
   {{ ishod_kutija(t.ishod) }}
   {% endif %}
 </form>
-{% endfor %}
+{% endmacro %}
+
+{#- Gradovi koji se dosad pojavljuju. Jedan popis za cijelu stranicu, pa
+    ga dijele i izmjena postojećeg tečaja i otvaranje novog. -#}
+<datalist id="gradovi">
+  {% for g in gradovi %}<option value="{{ g }}"></option>{% endfor %}
+</datalist>
+
+<h1>Termini</h1>
+<p class="tiho">Datum tečaja stoji u ćeliji C6 njegove tablice i iz nje ga
+  čita sve ostalo — podsjetnici, pozivi, potvrdnice, tiskara, izvještaj
+  centrali. Ovdje ga mijenjaš bez otvaranja Excela.</p>
+
+<details class="dodaj">
+  <summary class="tipka glavna">Dodaj tečaj</summary>
+  <p class="tiho">Tablicu inače otvori prva prijava. Otvoriš li je unaprijed,
+    tečaj se vidi na pregledu i možeš na njega pozvati ljude s prethodnog
+    modula prije nego što je i jedna prijava stigla.</p>
+
+  <form class="termin" method="post" action="{{ url_for('novi_tecaj') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <div class="termin-polja">
+      <label class="polje">Modul
+        <select name="kod" required>
+          {% for k in kodovi %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="polje">Grad
+        <input name="mjesto" required maxlength="60" list="gradovi"
+               placeholder="upiši ili odaberi">
+      </label>
+      <label class="polje">Datum
+        <input name="datumi" required maxlength="60" placeholder="20.-21.03.2027.">
+      </label>
+    </div>
+    {% if radi_opce %}
+    <p class="traka radi">Posao je u tijeku. Stranica se osvježava sama.</p>
+    {% else %}
+    <div class="tipke">
+      <button class="tipka glavna" type="submit">Otvori tablicu</button>
+    </div>
+    {% endif %}
+  </form>
+</details>
+
+{% if ishod_opce and ishod_opce.posao in ('novi_tecaj', 'vrati_tecaj') %}
+{{ ishod_kutija(ishod_opce) }}
+{% endif %}
+
+<h2>Pred nama <span class="uz">{{ tecajevi|length }}</span></h2>
+
+{% if not tecajevi %}
+<p class="tiho">Nema nijednog tečaja pred nama.</p>
+{% endif %}
+
+{% for t in tecajevi %}{{ redak_tecaja(t) }}{% endfor %}
 
 {% if parkirani %}
 <h2>Na čekanju <span class="uz">{{ parkirani|length }}</span></h2>
@@ -108,37 +152,14 @@
 {% endfor %}
 {% endif %}
 
-<h2>Novi tečaj</h2>
-<p class="tiho">Tablicu inače otvori prva prijava. Otvoriš li je unaprijed,
-  tečaj se vidi na pregledu i možeš na njega pozvati ljude s prethodnog
-  modula prije nego što je i jedna prijava stigla.</p>
-
-<form class="termin" method="post" action="{{ url_for('novi_tecaj') }}">
-  <input type="hidden" name="token" value="{{ token }}">
-  <div class="termin-polja">
-    <label class="polje">Modul
-      <select name="kod" required>
-        {% for k in kodovi %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
-      </select>
-    </label>
-    <label class="polje">Grad
-      <input name="mjesto" required maxlength="60" placeholder="Split">
-    </label>
-    <label class="polje">Datum
-      <input name="datumi" required maxlength="60" placeholder="20.-21.03.2027.">
-    </label>
-  </div>
-  {% if radi_opce %}
-  <p class="traka radi">Posao je u tijeku. Stranica se osvježava sama.</p>
-  {% else %}
-  <div class="tipke">
-    <button class="tipka glavna" type="submit">Otvori tablicu</button>
-  </div>
-  {% endif %}
-</form>
-
-{% if ishod_opce and ishod_opce.posao in ('novi_tecaj', 'vrati_tecaj') %}
-{{ ishod_kutija(ishod_opce) }}
+{% if prosli %}
+<details class="putevi">
+  <summary>Prošli tečajevi ({{ prosli|length }})</summary>
+  <p class="tiho">Sklopljeni su da ne zatrpavaju popis. Datum prošlog
+    tečaja ipak se ponekad mora ispraviti — ako je upisan krivo, krivi
+    stoji i na potvrdnicama.</p>
+  {% for t in prosli %}{{ redak_tecaja(t) }}{% endfor %}
+</details>
 {% endif %}
 
 <h2>Što promjena datuma povlači</h2>

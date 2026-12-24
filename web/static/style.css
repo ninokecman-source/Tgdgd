@@ -572,6 +572,27 @@ a.termin-ime:hover { color: var(--tint); text-decoration: underline; }
 
 .znacka.pazi { background: var(--pazi-tlo); color: var(--pazi); }
 
+/* "Dodaj tečaj": obrazac je sklopljen dok ne zatreba, a otvara ga summary
+   koji izgleda kao tipka. Bez JS-a - details to radi sam. */
+.dodaj { margin: 16px 0 4px; }
+.dodaj > summary {
+  display: inline-block;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.dodaj > summary::-webkit-details-marker { display: none; }
+.dodaj > summary::marker { content: ""; }
+.dodaj > summary::before { content: "+ "; font-weight: 700; }
+.dodaj[open] > summary::before { content: "× "; }
+.dodaj[open] > summary { background: none; color: var(--tiho); border: 1px solid var(--crta-jaka); }
+.dodaj[open] > summary:hover { color: var(--tekst); }
+.dodaj > .termin { border-bottom: 0; }
+
+/* Prošli tečajevi: isti sklopivi okvir kao drugdje, samo s razmakom. */
+.putevi > summary { font-weight: 600; }
+.putevi .termin:first-of-type { padding-top: 4px; }
+
 /* ——— uski zaslon ——— */
 @media (max-width: 640px) {
   main { padding-left: 12px; padding-right: 12px; }

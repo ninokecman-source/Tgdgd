@@ -1114,9 +1114,23 @@ def termini():
     ishod_opce = zadnji_ishod("")
     radi_opce = ceka_zahtjev("") or bool(ishod_opce and ishod_opce["u_tijeku"])
 
+    # Prošli tečajevi se ne miješaju s onima pred nama - njima se datum
+    # mijenja jednom u sto godina, a popis bi s vremenom samo rastao.
+    # Nisu izbačeni nego sklopljeni, jer datum prošlog tečaja ponekad
+    # treba ispraviti (upisan krivo, pa stoji na potvrdnici).
+    parkirani = podaci.get("parkirani") or []
+    prosli = [t for t in tecajevi if t["stanje"] == "prosao"]
+    tecajevi = [t for t in tecajevi if t["stanje"] != "prosao"]
+
+    # Gradovi koji se dosad pojavljuju - ponude se uz prazno polje, da se
+    # 'Split' ne upisuje svaki put rukom i da ne nastane 'split' ili
+    # 'Spit', što bi dalo drugu datoteku i drugi tečaj.
+    gradovi = sorted({t["mjesto"] for t in podaci["tecajevi"] if t["mjesto"]}
+                     | {p["mjesto"] for p in parkirani if p.get("mjesto")})
+
     return render_template("termini.html", podaci=podaci, tecajevi=tecajevi,
-                           parkirani=podaci.get("parkirani") or [],
-                           kodovi=podaci.get("kodovi") or [],
+                           prosli=prosli, parkirani=parkirani,
+                           kodovi=podaci.get("kodovi") or [], gradovi=gradovi,
                            ishod_opce=ishod_opce, radi_opce=radi_opce,
                            radi=radi or radi_opce)
 
