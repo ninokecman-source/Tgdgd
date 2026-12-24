@@ -26,6 +26,7 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 
+import datumi
 import posta
 import predlosci
 import stanja
@@ -559,16 +560,32 @@ def osvjezi_datum(ws, path: Path, dates: str) -> None:
     nije ažurirala, prva sljedeća prijava vratila bi stari datum - tiho,
     bez ijedne linije u logu, i nitko ne bi primijetio dok ne bi bilo
     kasno. Zato se takav datum preskače i razlika samo javi."""
+    # Uvozi se tu, a ne na vrhu: send_reminders uvozi ovu datoteku, pa bi
+    # na vrhu nastao krug. Dok se ovo pozove, oba su modula učitana.
+    from send_reminders import parse_course_dates
+
     trenutni = ws["C6"].value
     if not dates or trenutni == dates:
         return
+
+    # Isti termin, samo drukčije zapisan ('03.-04.10. 2026' prema
+    # '03.-04.10.2026.'), nije promjena - inače bi svaka nova prijava
+    # vraćala zapis na onaj iz maila i poništavala usklađivanje.
+    iz_maila = parse_course_dates(dates)
+    u_tablici = parse_course_dates(trenutni)
+    if iz_maila[0] and iz_maila == u_tablici:
+        return
+
     if stanja.datum_je_rucni(path.name, trenutni):
         print(f"[!] {path.name}: prijava nosi datum {dates!r}, a u tablici "
               f"stoji {trenutni!r}, postavljen iz aplikacije. Ostavljam "
               f"tablicu kakva jest. Ako je novi datum pravi, promijeni ga "
               f"na emmett.hr; ako je stari, ispravi tablicu.")
         return
-    ws["C6"] = dates
+
+    # Termin se stvarno mijenja. Upisuje se u jedinstvenom zapisu, pa ni
+    # zoho ne može ostaviti dvije varijante istoga.
+    ws["C6"] = (datumi.normaliziraj(*iz_maila) if iz_maila[0] else dates)
 
 
 def get_or_create_workbook(path: Path, course_code: str, location: str,

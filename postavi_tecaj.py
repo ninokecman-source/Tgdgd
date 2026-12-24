@@ -43,6 +43,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+import datumi
 import slack
 import stanja
 import tablice
@@ -61,29 +62,6 @@ def nadji_tablicu(output_dir: Path, naziv: str) -> Path:
     sys.exit(f"Nema tablice {naziv!r} u {output_dir}.")
 
 
-def normaliziraj_datum(pocetak, kraj) -> str:
-    """Jedan jedini zapis datuma, kakav ide u C6 i svugdje dalje.
-
-    Isti termin dosad je znao stajati kao '03.-04.10. 2026' u jednoj
-    tablici i '03.-04.10.2026.' u drugoj, jer je upisivan rukom, a
-    zoho_to_excel.py prepisivao ono što piše u mailu s prijave. Taj isti
-    niz znakova odlazi polazniku u mail kao {dates}, na potvrdnicu, u
-    narudžbu tiskari i u izvještaj centrali - pa dvije varijante znače da
-    isti tečaj izgleda kao dva.
-
-    Oblici:
-        jedan dan        03.10. 2026
-        isti mjesec      03.-04.10. 2026
-        prelazi mjesec   31.10.-01.11. 2026
-        prelazi godinu   31.12.-01.01. 2027   (godina je od zadnjeg dana)
-    """
-    if pocetak == kraj:
-        return f"{pocetak:%d.%m.} {pocetak:%Y}"
-    if (pocetak.month, pocetak.year) == (kraj.month, kraj.year):
-        return f"{pocetak:%d.}-{kraj:%d.%m.} {kraj:%Y}"
-    return f"{pocetak:%d.%m.}-{kraj:%d.%m.} {kraj:%Y}"
-
-
 def provjeri_datume(tekst: str) -> str:
     """Pročitaj datum i vrati ga u jedinstvenom zapisu.
 
@@ -99,7 +77,7 @@ def provjeri_datume(tekst: str) -> str:
                  f"razumije je '20.-21.03. 2027'")
     if kraj < pocetak:
         sys.exit(f"Datum {tekst!r} završava prije nego počinje.")
-    return normaliziraj_datum(pocetak, kraj)
+    return datumi.normaliziraj(pocetak, kraj)
 
 
 def provjeri_kod(kod: str, config: dict) -> str:

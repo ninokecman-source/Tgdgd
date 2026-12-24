@@ -266,6 +266,31 @@ pa iz tablice može doći samo tipfeler.
 **Imena polaznika ne idu u Slack** — samo modul, grad i datum; Slack je
 zajednički prostor i ne zna se tko sve u njega gleda.
 
+#### Jedinstven zapis datuma
+
+Datum koji prođe kroz aplikaciju svodi se na jedan oblik — `20.-21.03. 2027`
+— pa je svejedno upišeš li `20.-21.3.2027` ili `20. - 21. 03. 2027.`. To
+nije kozmetika: isti niz znakova ide polazniku u mail kao `{dates}`, na
+potvrdnicu, u narudžbu tiskari i u izvještaj centrali.
+
+Zoho se više ne prepire oko zapisa: uspoređuje datume, a ne slova, pa
+prijava koja nosi `20.-21.03.2027.` ne dira tablicu u kojoj stoji
+`20.-21.03. 2027`. Promijeni li se termin stvarno, upiše ga — isto
+normalizirano.
+
+Tablice napravljene prije toga izjednačiš jednom:
+
+```
+~/Tgdgd/server/pokreni.sh uskladi_datume.py            # samo pokaži
+~/Tgdgd/server/pokreni.sh uskladi_datume.py --stvarno
+```
+
+Prolaz ne mijenja nijedan termin, nego samo njegov zapis, i svaku izmjenu
+prije upisa pročita natrag da provjeri da daje iste dane. Ne briše zapis
+o poslanim podsjetnicima (termin se ne mijenja, pa nitko ne smije dobiti
+podsjetnik dvaput) i ne javlja na Slack. Tablicu s datumom koji se ne da
+pročitati preskače i kaže koju. Obrađuje i parkirane.
+
 Podešava se jednom:
 
 1. Na <https://api.slack.com/apps> napravi aplikaciju (*Create New App →
