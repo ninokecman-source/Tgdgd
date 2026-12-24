@@ -110,3 +110,11 @@ def najava(config, kod, mjesto, datumi) -> str:
 def promjena(config, kod, mjesto, datumi) -> str:
     """Tečaj koji je objavljen, pa mu se termin promijenio."""
     return _tekst("Molim promjenu", config, kod, mjesto, datumi)
+
+
+def otkazivanje(config, kod, mjesto, datumi) -> str:
+    """Tečaj koji silazi s rasporeda.
+
+    Datum je onaj koji je objavljen, a ne novi - po njemu onaj tko
+    objavljuje prepoznaje koji termin miče."""
+    return _tekst("Molim otkaži ovaj tečaj", config, kod, mjesto, datumi)

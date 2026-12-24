@@ -82,8 +82,12 @@ def parkiraj(output_dir: Path, naziv: str, stvarno: bool, config: dict = None) -
         print("\nPregled - ništa nije pomaknuto. Za stvarno dodaj --stvarno")
         return 0
 
+    # Zaglavlje se čita prije pomicanja - poslije ta putanja ne postoji.
+    kod, grad, datum = zaglavlje(izvor)
     prava.mapa(output_dir / MAPA)
     izvor.rename(cilj)
+    if config and slack.ukljucen(config):
+        slack.posalji(config, slack.otkazivanje(config, kod, grad, datum))
     print(f"\nGotovo: {cilj}")
     return 0
 

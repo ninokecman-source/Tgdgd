@@ -247,9 +247,17 @@ Nino Kecman
 nino.k@emmett-hr.com
 ```
 
-Prvi red je `Molim promjenu` kad se tečaju pomakne termin, a `Molim najavu`
-za novootvoren tečaj i za onaj vraćen u raspored. Micanje iz rasporeda se
-ne javlja — za njega nema dogovorenog teksta.
+Prvi red kaže što se traži:
+
+| Što si napravio | Prvi red |
+|---|---|
+| pomaknuo termin, promijenio modul ili grad | `Molim promjenu` |
+| otvorio novi tečaj | `Molim najavu` |
+| vratio tečaj u raspored | `Molim najavu` |
+| maknuo tečaj iz rasporeda | `Molim otkaži ovaj tečaj` |
+
+Kod micanja ide datum koji je **objavljen**, a ne novi — po njemu onaj tko
+objavljuje prepoznaje koji termin miče.
 
 Instruktor i adresa su fiksni, iz `config.json` (`slack_potpis_ime`,
 `slack_potpis_mail`), a ne iz tablice: tečaj uvijek vodi isti instruktor,
