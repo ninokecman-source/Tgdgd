@@ -123,6 +123,22 @@ def zapamti_rucni_datum(tablica: str, datumi: str, tko: str = "") -> None:
     pisi(RUCNI_DATUMI, podaci)
 
 
+def preoblikuj_rucni_datum(tablica: str, novi_zapis: str) -> bool:
+    """Isti termin, drukčije zapisan: osvježi zapis, ne diraj ostalo.
+
+    `datum_je_rucni` vrijedi samo dok se zapis slaže sa C6, pa bi
+    usklađivanje zapisa (uskladi_datume.py) tiho isključilo zaštitu baš
+    onim tablicama koje je imaju. Zato se ovdje mijenja samo tekst
+    datuma; 'kada' i 'tko' ostaju, jer termin nije postavio nitko nov."""
+    podaci = citaj(RUCNI_DATUMI)
+    zapis = podaci.get(tablica)
+    if not isinstance(zapis, dict):
+        return False
+    zapis["datumi"] = novi_zapis
+    pisi(RUCNI_DATUMI, podaci)
+    return True
+
+
 def zaboravi_rucni_datum(tablica: str) -> None:
     podaci = citaj(RUCNI_DATUMI)
     if podaci.pop(tablica, None) is not None:

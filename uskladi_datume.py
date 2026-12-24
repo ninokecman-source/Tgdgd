@@ -38,6 +38,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 import datumi
+import stanja
 import tablice
 from parkiraj_tecaj import parkirane
 from postavi_tecaj import MAPA_KOPIJA
@@ -91,6 +92,13 @@ def uskladi(put: Path, stvarno: bool) -> str:
                   f"{datetime.now():%Y-%m-%d %H-%M-%S}.xlsx")
     ws["C6"] = novi
     wb.save(put)
+
+    # Tablici kojoj je datum postavljen iz aplikacije zapis se mora
+    # osvježiti: vrijedi samo dok se slaže sa C6, pa bi je inače ovo
+    # usklađivanje tiho ostavilo bez zaštite od zohoova prepisivanja.
+    if stanja.datum_je_rucni(put.name, stari):
+        stanja.preoblikuj_rucni_datum(put.name, novi)
+        print(f"       (osvježen i zapis u rucni_datumi.json)")
     return "promijenjeno"
 
 
