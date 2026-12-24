@@ -107,6 +107,34 @@ def novi_naziv(kod: str, mjesto: str) -> str:
     return sanitize_filename(f"{kod} {mjesto}") + ".xlsx"
 
 
+def zakljucaj(put: Path, tko: str, stvarno: bool) -> int:
+    """Zapamti datum koji već stoji u tablici kao ručno postavljen.
+
+    Za termin koji je promijenjen izvan aplikacije - rukom u Excelu.
+    Takav nema zapisa u rucni_datumi.json, pa bi ga prva prijava koja
+    nosi stari datum s web stranice prepisala natrag. Ovo ga zaključa, a
+    tablicu ne dira."""
+    wb = with_retry(lambda: load_workbook(put), retry_on=(PermissionError, OSError))
+    if "podaci" not in wb.sheetnames:
+        sys.exit(f"{put.name} nema list 'podaci'.")
+    datum = str(wb["podaci"]["C6"].value or "").strip()
+    if not datum:
+        sys.exit(f"{put.name} nema upisan datum - nema se što zaključati.")
+
+    print(f"{put.name}")
+    print(f"  datum: {datum!r}")
+    if stanja.datum_je_rucni(put.name, datum):
+        print("  već je zaključan, ne mijenjam ništa.")
+        return 0
+    print("  zoho ga od sada neće prepisivati datumom iz prijave")
+    if not stvarno:
+        print("\nPregled - ništa nije zapisano. Za stvarno dodaj --stvarno")
+        return 0
+    stanja.zapamti_rucni_datum(put.name, datum, tko)
+    print("\nGotovo - zapisano u rucni_datumi.json")
+    return 0
+
+
 def postavi(put: Path, kod: str, mjesto: str, datumi: str,
             tko: str, stvarno: bool, config: dict = None) -> int:
     wb = with_retry(lambda: load_workbook(put), retry_on=(PermissionError, OSError))
@@ -200,16 +228,22 @@ def main() -> int:
     p.add_argument("--kod", help="kod modula iz postavki, npr. 'Modul 5'")
     p.add_argument("--mjesto", help="grad, npr. 'Split'")
     p.add_argument("--tko", default="", help="tko je promjenu zatražio")
+    p.add_argument("--zakljucaj", action="store_true",
+                   help="zapamti datum koji već stoji u tablici kao ručno "
+                        "postavljen, bez ikakve izmjene")
     p.add_argument("--stvarno", action="store_true",
                    help="bez ovoga se samo ispiše što bi se promijenilo")
     a = p.parse_args()
 
-    if not (a.datumi or a.kod or a.mjesto):
-        p.error("zadaj barem jedno: --datumi, --kod ili --mjesto")
+    if not (a.datumi or a.kod or a.mjesto or a.zakljucaj):
+        p.error("zadaj barem jedno: --datumi, --kod, --mjesto ili --zakljucaj")
 
     config = load_config()
     output_dir = Path(config["output_dir"])
     put = nadji_tablicu(output_dir, a.tablica)
+
+    if a.zakljucaj:
+        return zakljucaj(put, a.tko, a.stvarno)
 
     datumi = provjeri_datume(a.datumi) if a.datumi else ""
     kod = provjeri_kod(a.kod, config) if a.kod else ""

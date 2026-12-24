@@ -585,7 +585,16 @@ def osvjezi_datum(ws, path: Path, dates: str) -> None:
 
     # Termin se stvarno mijenja. Upisuje se u jedinstvenom zapisu, pa ni
     # zoho ne može ostaviti dvije varijante istoga.
-    ws["C6"] = (datumi.normaliziraj(*iz_maila) if iz_maila[0] else dates)
+    novi = datumi.normaliziraj(*iz_maila) if iz_maila[0] else dates
+    ws["C6"] = novi
+
+    # Ovo je jedino mjesto gdje termin mijenja nešto drugo, a ne ti, pa
+    # ostavlja trag: dosad je prolazilo nijemo. Prvi upis u praznu tablicu
+    # nije promjena, pa se ne javlja.
+    if trenutni:
+        print(f"[!] {path.name}: termin promijenjen po prijavi, "
+              f"{trenutni!r} -> {novi!r}. Ako to nije u redu, ispravi ga na "
+              f"stranici Termini - time se ujedno zaključa od sljedeće prijave.")
 
 
 def get_or_create_workbook(path: Path, course_code: str, location: str,

@@ -278,6 +278,19 @@ prijava koja nosi `20.-21.03.2027.` ne dira tablicu u kojoj stoji
 `20.-21.03. 2027`. Promijeni li se termin stvarno, upiše ga — isto
 normalizirano.
 
+Termin koji si promijenio **izvan aplikacije** — rukom u Excelu — nema
+zapisa da je ručni, pa bi ga prva prijava sa starim datumom s web
+stranice prepisala natrag. Zaključaš ga bez diranja tablice:
+
+```
+~/Tgdgd/server/pokreni.sh postavi_tecaj.py --tablica "Modul 5 Split.xlsx" --zakljucaj --stvarno
+```
+
+Promjena kroz stranicu *Termini* zaključava sama od sebe, pa ovo treba
+samo za ono što je upisano mimo nje. Otkad zoho svaku promjenu termina po
+prijavi ostavlja u logu, takav slučaj se barem vidi — dotad je prolazio
+nijemo.
+
 Tablice napravljene prije toga izjednačiš jednom:
 
 ```
