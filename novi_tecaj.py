@@ -90,7 +90,7 @@ def main() -> int:
     # od prve prijave idu imena, adrese i mobiteli polaznika.
     prava.zakljucaj(put)
     if slack.ukljucen(config):
-        slack.posalji(config, slack.novi_tecaj(kod, mjesto, datumi))
+        slack.posalji(config, slack.najava(config, kod, mjesto, datumi))
 
     print(f"\nGotovo: {put}")
     print("Tečaj se na web pregledu pojavi nakon sljedećeg osvježavanja.")

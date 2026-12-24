@@ -73,32 +73,40 @@ def posalji(config: dict, tekst: str, javi=print) -> bool:
     return True
 
 
-def red_tecaja(kod: str, mjesto: str, datumi: str) -> str:
-    return f"*{kod} · {mjesto}* — {datumi}"
+def potpis(config: dict) -> tuple:
+    """Instruktor i adresa u zadnja dva retka poruke.
+
+    Fiksno, iz postavki, a ne iz ćelije M4 te tablice: tečaj uvijek vodi
+    isti instruktor, a adresa je ona koju vidi onaj tko objavljuje
+    termine - nije ista kao notify_email, na koju sustav javlja tebi.
+    Iz tablice bi znao doći i zapis s tipfelerom."""
+    ime = ((config.get("slack_potpis_ime") or "").strip()
+           or (config.get("instructor_name") or "").strip())
+    mail = ((config.get("slack_potpis_mail") or "").strip()
+            or (config.get("zoho_email") or "").strip())
+    return ime, mail
 
 
-def promjena_datuma(kod, mjesto, stari, novi) -> str:
-    return (f":calendar: Novi termin\n"
-            f"{red_tecaja(kod, mjesto, novi)}\n"
-            f"_staro: {stari or 'bez datuma'}_")
+def _tekst(prvi_red: str, config: dict, kod: str, mjesto: str,
+           datumi: str) -> str:
+    """Najava, pa četiri retka: tečaj, datum, instruktor, mail.
+
+    Oblik je zadan - tako ga čita onaj tko termine objavljuje - pa se
+    nijedan red ne preskače ni kad je prazan: prazan red je vidljiv znak
+    da u postavkama ili tablici nešto nedostaje."""
+    ime, mail = potpis(config)
+    return "\n".join([prvi_red,
+                      f"{kod} {mjesto}".strip(),
+                      datumi or "(bez datuma)",
+                      ime or "(bez instruktora)",
+                      mail or "(bez adrese)"])
 
 
-def novi_tecaj(kod, mjesto, datumi) -> str:
-    return (f":new: Otvoren tečaj\n"
-            f"{red_tecaja(kod, mjesto, datumi)}")
+def najava(config, kod, mjesto, datumi) -> str:
+    """Tečaj koji dosad nije bio objavljen."""
+    return _tekst("Molim najavu", config, kod, mjesto, datumi)
 
 
-def preimenovan(stari_kod, staro_mjesto, kod, mjesto, datumi) -> str:
-    return (f":pencil2: Izmijenjen tečaj\n"
-            f"{red_tecaja(kod, mjesto, datumi)}\n"
-            f"_bio: {stari_kod} · {staro_mjesto}_")
-
-
-def parkiran(kod, mjesto, datumi) -> str:
-    return (f":pause_button: Tečaj je maknut iz rasporeda\n"
-            f"{red_tecaja(kod, mjesto, datumi or 'bez datuma')}")
-
-
-def vracen(kod, mjesto, datumi) -> str:
-    return (f":arrow_forward: Tečaj je vraćen u raspored\n"
-            f"{red_tecaja(kod, mjesto, datumi or 'bez datuma')}")
+def promjena(config, kod, mjesto, datumi) -> str:
+    """Tečaj koji je objavljen, pa mu se termin promijenio."""
+    return _tekst("Molim promjenu", config, kod, mjesto, datumi)

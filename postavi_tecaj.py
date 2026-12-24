@@ -61,20 +61,45 @@ def nadji_tablicu(output_dir: Path, naziv: str) -> Path:
     sys.exit(f"Nema tablice {naziv!r} u {output_dir}.")
 
 
+def normaliziraj_datum(pocetak, kraj) -> str:
+    """Jedan jedini zapis datuma, kakav ide u C6 i svugdje dalje.
+
+    Isti termin dosad je znao stajati kao '03.-04.10. 2026' u jednoj
+    tablici i '03.-04.10.2026.' u drugoj, jer je upisivan rukom, a
+    zoho_to_excel.py prepisivao ono što piše u mailu s prijave. Taj isti
+    niz znakova odlazi polazniku u mail kao {dates}, na potvrdnicu, u
+    narudžbu tiskari i u izvještaj centrali - pa dvije varijante znače da
+    isti tečaj izgleda kao dva.
+
+    Oblici:
+        jedan dan        03.10. 2026
+        isti mjesec      03.-04.10. 2026
+        prelazi mjesec   31.10.-01.11. 2026
+        prelazi godinu   31.12.-01.01. 2027   (godina je od zadnjeg dana)
+    """
+    if pocetak == kraj:
+        return f"{pocetak:%d.%m.} {pocetak:%Y}"
+    if (pocetak.month, pocetak.year) == (kraj.month, kraj.year):
+        return f"{pocetak:%d.}-{kraj:%d.%m.} {kraj:%Y}"
+    return f"{pocetak:%d.%m.}-{kraj:%d.%m.} {kraj:%Y}"
+
+
 def provjeri_datume(tekst: str) -> str:
-    """Datum mora biti čitljiv onako kako ga čita ostatak sustava.
+    """Pročitaj datum i vrati ga u jedinstvenom zapisu.
 
     Ne provjerava se oblikom nego pokušajem: ako parse_course_dates iz
     njega ne izvuče oba dana, nijedna skripta neće - a tečaj bi tiho
-    ispao iz podsjetnika, s jednom linijom u logu svaki dan."""
+    ispao iz podsjetnika, s jednom linijom u logu svaki dan. Što prođe,
+    vraća se normalizirano, pa je svejedno jesi li upisao '20.-21.3.2027'
+    ili '20. - 21. 03. 2027.'"""
     tekst = " ".join(str(tekst).split())
     pocetak, kraj = parse_course_dates(tekst)
     if not pocetak or not kraj:
         sys.exit(f"Datum {tekst!r} ne mogu pročitati. Oblik koji sustav "
-                 f"razumije je '20.-21.03.2027.'")
+                 f"razumije je '20.-21.03. 2027'")
     if kraj < pocetak:
         sys.exit(f"Datum {tekst!r} završava prije nego počinje.")
-    return tekst
+    return normaliziraj_datum(pocetak, kraj)
 
 
 def provjeri_kod(kod: str, config: dict) -> str:
@@ -183,13 +208,8 @@ def postavi(put: Path, kod: str, mjesto: str, datumi: str,
     # Slack na kraju, kad je u tablici sve već spremljeno: obavijest koja
     # ne prođe ne smije poništiti izmjenu koja jest.
     if config and slack.ukljucen(config):
-        if datum_se_mijenja:
-            poruka = slack.promjena_datuma(novi["kod"], novi["mjesto"],
-                                           stari["datumi"], novi["datumi"])
-        else:
-            poruka = slack.preimenovan(stari["kod"], stari["mjesto"],
-                                       novi["kod"], novi["mjesto"], novi["datumi"])
-        slack.posalji(config, poruka)
+        slack.posalji(config, slack.promjena(config, novi["kod"],
+                                             novi["mjesto"], novi["datumi"]))
 
     print(f"\nGotovo: {put.name}")
     return 0

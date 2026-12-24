@@ -236,10 +236,27 @@ prethodnog modula.
 
 #### Javljanje na Slack
 
-Promjena termina može otići i u Slack kanal, da ekipa ne mora gledati u
-aplikaciju. Javlja se novi datum, otvoren tečaj, te micanje i vraćanje u
-raspored. **Imena polaznika ne idu u Slack** — samo modul, grad i datum;
-Slack je zajednički prostor i ne zna se tko sve u njega gleda.
+Promjena termina može otići i u Slack kanal, kao zamolba onome tko
+termine objavljuje. Poruka ima zadan oblik — najava, pa četiri retka:
+
+```
+Molim promjenu
+Modul 1&2 Split
+03.-04.10. 2026
+Nino Kecman
+nino.k@emmett-hr.com
+```
+
+Prvi red je `Molim promjenu` kad se tečaju pomakne termin, a `Molim najavu`
+za novootvoren tečaj i za onaj vraćen u raspored. Micanje iz rasporeda se
+ne javlja — za njega nema dogovorenog teksta.
+
+Instruktor i adresa su fiksni, iz `config.json` (`slack_potpis_ime`,
+`slack_potpis_mail`), a ne iz tablice: tečaj uvijek vodi isti instruktor,
+pa iz tablice može doći samo tipfeler.
+
+**Imena polaznika ne idu u Slack** — samo modul, grad i datum; Slack je
+zajednički prostor i ne zna se tko sve u njega gleda.
 
 Podešava se jednom:
 
@@ -252,7 +269,9 @@ Podešava se jednom:
    `config.json`:
 
 ```json
-"slack_webhook_url": "https://hooks.slack.com/services/..."
+"slack_webhook_url": "https://hooks.slack.com/services/...",
+"slack_potpis_ime": "Nino Kecman",
+"slack_potpis_mail": "nino.k@emmett-hr.com"
 ```
 
 Ta je adresa **tajna** — tko je ima, može pisati u kanal. Zato stoji samo

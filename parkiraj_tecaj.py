@@ -82,11 +82,8 @@ def parkiraj(output_dir: Path, naziv: str, stvarno: bool, config: dict = None) -
         print("\nPregled - ništa nije pomaknuto. Za stvarno dodaj --stvarno")
         return 0
 
-    kod, grad, datum = zaglavlje(izvor)
     prava.mapa(output_dir / MAPA)
     izvor.rename(cilj)
-    if config and slack.ukljucen(config):
-        slack.posalji(config, slack.parkiran(kod, grad, datum))
     print(f"\nGotovo: {cilj}")
     return 0
 
@@ -121,7 +118,7 @@ def vrati(output_dir: Path, naziv: str, stvarno: bool, config: dict = None) -> i
     izvor.rename(cilj)
     if config and slack.ukljucen(config):
         kod, grad, _ = zaglavlje(cilj)
-        slack.posalji(config, slack.vracen(kod, grad, datum))
+        slack.posalji(config, slack.najava(config, kod, grad, datum))
     print(f"\nGotovo: {cilj}")
     return 0
 
