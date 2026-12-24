@@ -26,6 +26,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import slack
 import tablice
 from postavi_tecaj import provjeri_datume, provjeri_kod, provjeri_mjesto
 from zoho_to_excel import (
@@ -88,6 +89,9 @@ def main() -> int:
     # Tablica nastaje s pravima iz umaska; zakljucaj je izričito, jer u nju
     # od prve prijave idu imena, adrese i mobiteli polaznika.
     prava.zakljucaj(put)
+    if slack.ukljucen(config):
+        slack.posalji(config, slack.novi_tecaj(kod, mjesto, datumi))
+
     print(f"\nGotovo: {put}")
     print("Tečaj se na web pregledu pojavi nakon sljedećeg osvježavanja.")
     return 0

@@ -234,6 +234,41 @@ istu kakvu bi napravila prva prijava. Smisao je da tečaj postoji prije
 prve prijave: vidi se na pregledu i možeš na njega pozvati ljude s
 prethodnog modula.
 
+#### Javljanje na Slack
+
+Promjena termina može otići i u Slack kanal, da ekipa ne mora gledati u
+aplikaciju. Javlja se novi datum, otvoren tečaj, te micanje i vraćanje u
+raspored. **Imena polaznika ne idu u Slack** — samo modul, grad i datum;
+Slack je zajednički prostor i ne zna se tko sve u njega gleda.
+
+Podešava se jednom:
+
+1. Na <https://api.slack.com/apps> napravi aplikaciju (*Create New App →
+   From scratch*), odaberi svoj workspace.
+2. *Incoming Webhooks* → uključi → *Add New Webhook to Workspace* →
+   odaberi kanal. Kanal je zapisan u samoj adresi; za drugi kanal treba
+   druga adresa.
+3. Dobivenu adresu (`https://hooks.slack.com/services/T…/B…/…`) upiši u
+   `config.json`:
+
+```json
+"slack_webhook_url": "https://hooks.slack.com/services/..."
+```
+
+Ta je adresa **tajna** — tko je ima, može pisati u kanal. Zato stoji samo
+u `config.json`, koji je izvan gita, i nigdje se ne ispisuje, ni u logu
+ni uz grešku. Ostavi li se prazna, ništa se ne šalje i sve radi kao i
+dosad.
+
+Slack nikad ne obara posao: tablica se spremi prije nego se poruka
+pošalje, pa nedostupan Slack ostavi samo liniju u logu, koju ti
+`provjeri_logove.py` javi mailom.
+
+Provjera da radi — promijeni datum nekom tečaju na stranici *Termini* i
+pogledaj kanal. Ako poruke nema, ispis zahtjeva na dnu stranice kaže
+zašto (`no_service` znači da je webhook obrisan, `channel_not_found` da
+je kanal arhiviran).
+
 ### Nepovezane uplate
 
 Uplata se ne prepozna kad u opisu plaćanja ne piše ime polaznika — netko

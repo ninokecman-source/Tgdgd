@@ -43,6 +43,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+import slack
 import stanja
 import tablice
 from send_reminders import parse_course_dates
@@ -104,7 +105,7 @@ def novi_naziv(kod: str, mjesto: str) -> str:
 
 
 def postavi(put: Path, kod: str, mjesto: str, datumi: str,
-            tko: str, stvarno: bool) -> int:
+            tko: str, stvarno: bool, config: dict = None) -> int:
     wb = with_retry(lambda: load_workbook(put), retry_on=(PermissionError, OSError))
     if "podaci" not in wb.sheetnames:
         sys.exit(f"{put.name} nema list 'podaci'.")
@@ -179,6 +180,17 @@ def postavi(put: Path, kod: str, mjesto: str, datumi: str,
         print(f"\n  Ne zaboravi datum promijeniti i na emmett.hr - inače "
               f"sljedeća prijava stigne sa starim datumom u mailu.")
 
+    # Slack na kraju, kad je u tablici sve već spremljeno: obavijest koja
+    # ne prođe ne smije poništiti izmjenu koja jest.
+    if config and slack.ukljucen(config):
+        if datum_se_mijenja:
+            poruka = slack.promjena_datuma(novi["kod"], novi["mjesto"],
+                                           stari["datumi"], novi["datumi"])
+        else:
+            poruka = slack.preimenovan(stari["kod"], stari["mjesto"],
+                                       novi["kod"], novi["mjesto"], novi["datumi"])
+        slack.posalji(config, poruka)
+
     print(f"\nGotovo: {put.name}")
     return 0
 
@@ -205,7 +217,7 @@ def main() -> int:
     kod = provjeri_kod(a.kod, config) if a.kod else ""
     mjesto = provjeri_mjesto(a.mjesto) if a.mjesto else ""
 
-    return postavi(put, kod, mjesto, datumi, a.tko, a.stvarno)
+    return postavi(put, kod, mjesto, datumi, a.tko, a.stvarno, config)
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import slack
 import tablice
 from zoho_to_excel import load_config
 
@@ -54,7 +55,19 @@ def nadji_parkiranu(output_dir: Path, naziv: str) -> Path:
     sys.exit(f"Nema tablice {naziv!r} u podmapi {MAPA!r}.")
 
 
-def parkiraj(output_dir: Path, naziv: str, stvarno: bool) -> int:
+def zaglavlje(put: Path) -> tuple:
+    """(modul, grad, datum) iz tablice; prazno ako se ne da pročitati.
+
+    Čita se prije pomicanja, jer poslije ta putanja više ne postoji."""
+    try:
+        from openpyxl import load_workbook
+        ws = load_workbook(put)["podaci"]
+        return tuple(str(ws[c].value or "").strip() for c in ("C4", "C5", "C6"))
+    except Exception:
+        return (put.stem, "", "")
+
+
+def parkiraj(output_dir: Path, naziv: str, stvarno: bool, config: dict = None) -> int:
     izvor = nadji_aktivnu(output_dir, naziv)
     cilj = output_dir / MAPA / naziv
     if cilj.exists():
@@ -69,13 +82,16 @@ def parkiraj(output_dir: Path, naziv: str, stvarno: bool) -> int:
         print("\nPregled - ništa nije pomaknuto. Za stvarno dodaj --stvarno")
         return 0
 
+    kod, grad, datum = zaglavlje(izvor)
     prava.mapa(output_dir / MAPA)
     izvor.rename(cilj)
+    if config and slack.ukljucen(config):
+        slack.posalji(config, slack.parkiran(kod, grad, datum))
     print(f"\nGotovo: {cilj}")
     return 0
 
 
-def vrati(output_dir: Path, naziv: str, stvarno: bool) -> int:
+def vrati(output_dir: Path, naziv: str, stvarno: bool, config: dict = None) -> int:
     izvor = nadji_parkiranu(output_dir, naziv)
     cilj = output_dir / naziv
     if cilj.exists():
@@ -103,6 +119,9 @@ def vrati(output_dir: Path, naziv: str, stvarno: bool) -> int:
         return 0
 
     izvor.rename(cilj)
+    if config and slack.ukljucen(config):
+        kod, grad, _ = zaglavlje(cilj)
+        slack.posalji(config, slack.vracen(kod, grad, datum))
     print(f"\nGotovo: {cilj}")
     return 0
 
@@ -116,10 +135,11 @@ def main() -> int:
                    help="bez ovoga se samo ispiše što bi se dogodilo")
     a = p.parse_args()
 
-    output_dir = Path(load_config()["output_dir"])
+    config = load_config()
+    output_dir = Path(config["output_dir"])
     if a.vrati:
-        return vrati(output_dir, a.tablica, a.stvarno)
-    return parkiraj(output_dir, a.tablica, a.stvarno)
+        return vrati(output_dir, a.tablica, a.stvarno, config)
+    return parkiraj(output_dir, a.tablica, a.stvarno, config)
 
 
 if __name__ == "__main__":
