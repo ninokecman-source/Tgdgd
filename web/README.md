@@ -311,14 +311,22 @@ Podešava se jednom:
 2. *Incoming Webhooks* → uključi → *Add New Webhook to Workspace* →
    odaberi kanal. Kanal je zapisan u samoj adresi; za drugi kanal treba
    druga adresa.
-3. Dobivenu adresu (`https://hooks.slack.com/services/T…/B…/…`) upiši u
-   `config.json`:
+3. Dobivenu adresu upiši skriptom, ne rukom:
 
-```json
-"slack_webhook_url": "https://hooks.slack.com/services/...",
-"slack_potpis_ime": "Nino Kecman",
-"slack_potpis_mail": "nino.k@emmett-hr.com"
 ```
+~/venv/bin/python ~/Tgdgd/postavi_slack.py
+```
+
+   Pita za adresu (pri upisu se ne vidi i ne ostaje u povijesti ljuske),
+   pa za ime i mail koji idu u zadnja dva retka poruke, pokaže kako će
+   poruka izgledati i ponudi da pošalje probnu. `config.json` se pritom
+   pročita i zapiše u cijelosti, preko privremene datoteke i s istim
+   pravima — u njemu je i zoho lozinka, pa ga ne valja uređivati rukom.
+
+   Kasnije se samo proba pokreće s `postavi_slack.py --proba`.
+
+   Postavke koje upisuje: `slack_webhook_url`, `slack_potpis_ime`,
+   `slack_potpis_mail`.
 
 Ta je adresa **tajna** — tko je ima, može pisati u kanal. Zato stoji samo
 u `config.json`, koji je izvan gita, i nigdje se ne ispisuje, ni u logu
