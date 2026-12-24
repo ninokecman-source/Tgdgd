@@ -1,0 +1,165 @@
+{% extends "osnova.html" %}
+{% block naslov %}Termini{% endblock %}
+{% block zaglavlje %}{% if radi %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
+{% block sadrzaj %}
+
+{% macro ishod_kutija(ishod) %}
+<div class="ishod {{ 'lose' if ishod.status in ('greška', 'odbijeno') }}">
+  <div class="tiho">
+    {{ {'postavi_tecaj': 'Izmjena tečaja',
+        'parkiraj_tecaj': 'Micanje iz obrade',
+        'vrati_tecaj': 'Povratak u obradu',
+        'novi_tecaj': 'Nova tablica'}.get(ishod.posao, ishod.posao) }} ·
+    {{ ishod.status }} · {{ (ishod.gotovo or ishod.trazeno)|vrijeme }}
+  </div>
+  {% if ishod.ispis %}<pre>{{ ishod.ispis }}</pre>{% endif %}
+</div>
+{% endmacro %}
+
+<h1>Termini</h1>
+<p class="tiho">Datum tečaja stoji u ćeliji C6 njegove tablice i iz nje ga
+  čita sve ostalo — podsjetnici, pozivi, potvrdnice, tiskara, izvještaj
+  centrali. Ovdje ga mijenjaš bez otvaranja Excela.</p>
+
+<h2>Aktivni tečajevi <span class="uz">{{ tecajevi|length }}</span></h2>
+
+{% if not tecajevi %}
+<p class="tiho">Nema nijedne tablice u obradi.</p>
+{% endif %}
+
+{% for t in tecajevi %}
+<form class="termin {% if t.stanje == 'prosao' %}prosli{% endif %}"
+      method="post" action="{{ url_for('izmijeni_tecaj', oznaka=t.oznaka) }}">
+  <input type="hidden" name="token" value="{{ token }}">
+
+  <div class="termin-glava">
+    <a class="termin-ime" href="{{ url_for('tecaj', oznaka=t.oznaka) }}">
+      {{ t.kod }} · {{ t.mjesto }}</a>
+    <span class="tiho">{{ t.polaznika|mnozina('osoba', 'osobe', 'osoba') }}
+      {%- if t.stanje == 'prosao' %} · prošao
+      {%- elif t.stanje == 'u toku' %} · u toku
+      {%- elif t.dana_do is not none %} · za {{ t.dana_do }} d{% endif %}</span>
+    {% if t.datum_rucni %}
+    <span class="znacka">datum iz aplikacije</span>
+    {% endif %}
+  </div>
+
+  <div class="termin-polja">
+    <label class="polje">Datum
+      <input name="datumi" value="{{ t.datumi }}" maxlength="60"
+             placeholder="20.-21.03.2027.">
+    </label>
+    <label class="polje">Modul
+      <select name="kod">
+        {% for k in kodovi %}
+        <option value="{{ k }}" {% if k == t.kod %}selected{% endif %}>{{ k }}</option>
+        {% endfor %}
+        {% if t.kod not in kodovi %}
+        <option value="{{ t.kod }}" selected>{{ t.kod }}</option>
+        {% endif %}
+      </select>
+    </label>
+    <label class="polje">Grad
+      <input name="mjesto" value="{{ t.mjesto }}" maxlength="60">
+    </label>
+  </div>
+
+  {% if t.radi %}
+  <p class="traka radi">Posao je u tijeku. Stranica se osvježava sama.</p>
+  {% else %}
+  <div class="tipke">
+    <button class="tipka glavna" type="submit">Spremi</button>
+    <button class="tipka tiha" type="submit" formmethod="post"
+            formaction="{{ url_for('parkiraj', oznaka=t.oznaka) }}">
+      Makni iz obrade</button>
+  </div>
+  {% endif %}
+  {% if t.ishod and t.ishod.posao in ('postavi_tecaj', 'parkiraj_tecaj') %}
+  {{ ishod_kutija(t.ishod) }}
+  {% endif %}
+</form>
+{% endfor %}
+
+{% if parkirani %}
+<h2>Na čekanju <span class="uz">{{ parkirani|length }}</span></h2>
+<p class="tiho">Ovi tečajevi za sustav ne postoje: nema podsjetnika, poziva,
+  potvrdnica ni uparivanja uplata, i ne vide se na pregledu. Podaci su
+  netaknuti i čekaju povratak.</p>
+
+{% for p in parkirani %}
+<div class="termin">
+  <div class="termin-glava">
+    <span class="termin-ime">{{ p.kod }}{% if p.mjesto %} · {{ p.mjesto }}{% endif %}</span>
+    <span class="tiho">{{ p.datumi or 'bez datuma' }}
+      {%- if p.polaznika is not none %} · {{ p.polaznika|mnozina('osoba', 'osobe', 'osoba') }}{% endif %}</span>
+    {% if not p.citljiv %}
+    <span class="znacka pazi">datum se ne može pročitati</span>
+    {% endif %}
+  </div>
+  <form method="post" action="{{ url_for('vrati_tecaj') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="parkirana" value="{{ p.datoteka }}">
+    <div class="tipke">
+      <button class="tipka" type="submit" {% if radi_opce %}disabled{% endif %}>
+        Vrati u obradu</button>
+    </div>
+  </form>
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>Novi tečaj</h2>
+<p class="tiho">Tablicu inače otvori prva prijava. Otvoriš li je unaprijed,
+  tečaj se vidi na pregledu i možeš na njega pozvati ljude s prethodnog
+  modula prije nego što je i jedna prijava stigla.</p>
+
+<form class="termin" method="post" action="{{ url_for('novi_tecaj') }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  <div class="termin-polja">
+    <label class="polje">Modul
+      <select name="kod" required>
+        {% for k in kodovi %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="polje">Grad
+      <input name="mjesto" required maxlength="60" placeholder="Split">
+    </label>
+    <label class="polje">Datum
+      <input name="datumi" required maxlength="60" placeholder="20.-21.03.2027.">
+    </label>
+  </div>
+  {% if radi_opce %}
+  <p class="traka radi">Posao je u tijeku. Stranica se osvježava sama.</p>
+  {% else %}
+  <div class="tipke">
+    <button class="tipka glavna" type="submit">Otvori tablicu</button>
+  </div>
+  {% endif %}
+</form>
+
+{% if ishod_opce and ishod_opce.posao in ('novi_tecaj', 'vrati_tecaj') %}
+{{ ishod_kutija(ishod_opce) }}
+{% endif %}
+
+<h2>Što promjena datuma povlači</h2>
+<dl class="parovi">
+  <dt>Podsjetnici</dt>
+  <dd>Kreću ispočetka. Zapis o tome kome je poslan podsjetnik „10 dana
+    prije" veže se uz tablicu, ne uz datum, pa bi za novi termin svi
+    ispali kao da su već dobili.</dd>
+  <dt>Zoho</dt>
+  <dd>Prestaje prepisivati datum te tablice. Inače pri svakoj prijavi u C6
+    upiše datum iz maila, a mail nosi datum koji je u tom trenutku stajao
+    na emmett.hr — i tiho bi vratio stari.</dd>
+  <dt>emmett.hr</dt>
+  <dd>Promijeni datum i ondje. Dok se ne promijeni, svaka nova prijava
+    stiže sa starim datumom, pa ćeš ga vidjeti u logu kao razliku.</dd>
+  <dt>Modul i grad</dt>
+  <dd>Mijenjaju i naziv datoteke, jer se gradi kao
+    <code>&lt;modul&gt; &lt;grad&gt;.xlsx</code>. Zapis o poslanome seli se
+    na novi naziv.</dd>
+  <dt>Prije izmjene</dt>
+  <dd>Cijela tablica se kopira u podmapu <code>Izmjene</code>.</dd>
+</dl>
+
+{% endblock %}

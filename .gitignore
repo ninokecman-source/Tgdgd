@@ -16,6 +16,8 @@ otkazani.json
 rucne_uplate.json
 poslani_printovi.json
 greske_potvrdene.json
+# Datumi postavljeni iz aplikacije - zapis zasto ih zoho ne prepisuje.
+rucni_datumi.json
 web/stanje.json
 web/zahtjevi.json
 log.txt

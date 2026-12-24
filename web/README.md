@@ -170,6 +170,7 @@ tražiš rijetko; promijeni to s `web_session_days` u `config.json`.
 | Tečajevi | tečajevi pred nama i prošli, broj prijavljenih, uplaćeno |
 | Tečaj | radnje na vrhu, pa polaznici, uplate i što im je poslano |
 | Uplate | kome manjka novac, proknjižene uplate iz banke |
+| Termini | datumi svih tečajeva; mijenjanje, parkiranje, nova tablica |
 | Stanje | zadnji prolazi cron poslova, greške iz logova |
 
 ### Slanje potvrdnica s mobitela
@@ -189,6 +190,49 @@ Dok posao traje, stranica se osvježava sama i pokaže ispis kad završi. Tko
 je potvrdnicu jednom dobio, neće je dobiti dvaput, koliko god puta
 pritisnuo — to pamti `poslani_certifikati.json`, isto kao i kod naredbe iz
 terminala.
+
+### Termini
+
+Datum tečaja ne stoji nigdje u kodu ni u postavkama nego u ćeliji **C6**
+njegove tablice, i iz nje ga čita sve: podsjetnici, pozivi, potvrdnice,
+narudžba u tiskaru, izvještaj centrali, ovaj pregled. Stranica *Termini*
+mijenja tu ćeliju bez otvaranja Excela.
+
+Promjena datuma povlači tri stvari, i sve tri skripta odradi sama
+(`postavi_tecaj.py`):
+
+1. **Podsjetnici kreću ispočetka.** `sent_reminders.json` pamti kome je
+   poslan podsjetnik „10 dana prije" po nazivu tablice, bez datuma. Da se
+   taj zapis ne obriše, za novi termin nitko ne bi dobio podsjetnik —
+   sustav bi mislio da su ga već dobili.
+2. **Zoho prestaje prepisivati taj datum.** Pri svakoj novoj prijavi
+   `zoho_to_excel.py` upiše u C6 datum iz maila, a mail nosi datum koji je
+   u trenutku prijave stajao na emmett.hr. Prva prijava nakon izmjene
+   vratila bi stari datum, tiho. Zato se izmjena zapiše u
+   `rucni_datumi.json`, pa je zoho preskače i samo javi razliku u logu.
+   Zapis vrijedi dok u C6 stoji baš taj datum — promijeniš li ga rukom u
+   Excelu, zaštita se sama ugasi.
+3. **Datum treba promijeniti i na emmett.hr.** Dok se ne promijeni, svaka
+   nova prijava stiže sa starim datumom i to vidiš u logu.
+
+Modul i grad se mijenjaju na istom mjestu, ali povlače i **preimenovanje
+datoteke**: naziv se gradi kao `<modul> <grad>.xlsx` i po njemu zoho traži
+postojeću tablicu. Ostane li naziv star, sljedeća prijava otvori drugu
+tablicu i tečaj se razdvoji na dvije. Zapis o poslanome seli se na novi
+naziv. Prije svake izmjene cijela tablica se kopira u podmapu `Izmjene`.
+
+**Makni iz obrade** premjesti tablicu u podmapu `Na cekanju`. Ondje je
+`tablice.nadji()` ne vidi (ne silazi u podmape), pa tečaj za sustav ne
+postoji: nema podsjetnika, poziva, potvrdnica, uparivanja uplata ni
+narudžbe u tiskaru, i ne vidi se na pregledu. Za tečaj koji još nema
+datum to je bolje nego ostaviti ga među aktivnima — inače svaki dan u 8:45
+ostavlja grešku u logu. Jedina zamka: parkiran tečaj nevidljiv je i tebi,
+pa se na njega lako zaboravi. Zato stoje izlistani na dnu stranice.
+
+**Otvori tablicu** napravi praznu tablicu tečaja iz `template_admin_sheet.xlsx`,
+istu kakvu bi napravila prva prijava. Smisao je da tečaj postoji prije
+prve prijave: vidi se na pregledu i možeš na njega pozvati ljude s
+prethodnog modula.
 
 ### Nepovezane uplate
 

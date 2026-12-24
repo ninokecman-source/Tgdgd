@@ -1084,6 +1084,113 @@ def potvrdi_greske():
     return redirect(url_for("stanje") + "#greske")
 
 
+# --- Termini ---------------------------------------------------------------
+
+
+@app.route("/termini")
+@treba_prijava
+def termini():
+    """Datumi svih tečajeva na jednom mjestu.
+
+    Datum tečaja stoji u jednoj ćeliji njegove tablice (C6) i iz nje ga
+    čita sve ostalo. Dosad se mijenjao samo otvaranjem Excela; ovdje se
+    mijenja s telefona, a skripta usput počisti ono što promjena povlači
+    (vidi postavi_tecaj.py)."""
+    podaci = snimka()
+    tecajevi = sorted(podaci["tecajevi"], key=lambda t: t["pocetak"] or "9999")
+
+    # Snimka je stara do dvadeset minuta, pa bi stranica odmah nakon izmjene
+    # još uvijek pokazivala stari datum - kao da se ništa nije dogodilo.
+    # Zato svaki tečaj nosi i je li njegov zahtjev još u poslu, isto kao na
+    # stranici tečaja.
+    radi = False
+    for t in tecajevi:
+        ishod = zadnji_ishod(t["datoteka"])
+        t["ishod"] = ishod
+        t["radi"] = ceka_zahtjev(t["datoteka"]) or bool(ishod and ishod["u_tijeku"])
+        radi = radi or t["radi"]
+
+    # Novi tečaj i povratak parkiranog ne pripadaju nijednoj tablici.
+    ishod_opce = zadnji_ishod("")
+    radi_opce = ceka_zahtjev("") or bool(ishod_opce and ishod_opce["u_tijeku"])
+
+    return render_template("termini.html", podaci=podaci, tecajevi=tecajevi,
+                           parkirani=podaci.get("parkirani") or [],
+                           kodovi=podaci.get("kodovi") or [],
+                           ishod_opce=ishod_opce, radi_opce=radi_opce,
+                           radi=radi or radi_opce)
+
+
+@app.route("/termini/<oznaka>/izmijeni", methods=["POST"])
+@treba_prijava
+def izmijeni_tecaj(oznaka):
+    """Novi datum, modul ili grad postojećem tečaju.
+
+    Šalje se samo ono što se stvarno mijenja: tako se iz zahtjeva vidi
+    što je traženo, a skripta ne dira ćelije koje nitko nije dirao."""
+    _, tecaj = nadji_tecaj(oznaka)
+    if not token_valja():
+        abort(400)
+    polja = {}
+    for ime, sada in (("datumi", tecaj["datumi"]),
+                      ("kod", tecaj["kod"]),
+                      ("mjesto", tecaj["mjesto"])):
+        novo = " ".join(request.form.get(ime, "").split())
+        if novo and novo != (sada or "").strip():
+            polja[ime] = novo
+    if polja and not ceka_zahtjev(tecaj["datoteka"]):
+        zatrazi("postavi_tecaj", tecaj["datoteka"], **polja)
+    return redirect(url_for("termini"))
+
+
+@app.route("/termini/<oznaka>/parkiraj", methods=["POST"])
+@treba_prijava
+def parkiraj(oznaka):
+    """Makni tečaj iz obrade - za onaj bez datuma ili odgođen na neodređeno."""
+    _, tecaj = nadji_tecaj(oznaka)
+    if not token_valja():
+        abort(400)
+    if not ceka_zahtjev(tecaj["datoteka"]):
+        zatrazi("parkiraj_tecaj", tecaj["datoteka"])
+    return redirect(url_for("termini"))
+
+
+@app.route("/termini/vrati", methods=["POST"])
+@treba_prijava
+def vrati_tecaj():
+    """Parkiran tečaj natrag među aktivne.
+
+    Tablica je u podmapi, pa je nijedna stranica ne zna kao tečaj -
+    zahtjev zato nosi naziv datoteke, a izvrsi.py ga traži među
+    parkiranima."""
+    if not token_valja():
+        abort(400)
+    naziv = request.form.get("parkirana", "").strip()
+    poznate = {p["datoteka"] for p in (snimka().get("parkirani") or [])}
+    if naziv not in poznate:
+        abort(404)
+    if not ceka_zahtjev(""):
+        zatrazi("vrati_tecaj", "", parkirana=naziv)
+    return redirect(url_for("termini"))
+
+
+@app.route("/termini/novi", methods=["POST"])
+@treba_prijava
+def novi_tecaj():
+    """Otvori tablicu za tečaj na koji se još nitko nije prijavio.
+
+    Inače je otvori prva prijava. Unaprijed otvorena znači da tečaj vidiš
+    na pregledu i da na njega možeš pozvati ljude s prethodnog modula
+    prije nego što je i jedna prijava stigla."""
+    if not token_valja():
+        abort(400)
+    polja = {ime: " ".join(request.form.get(ime, "").split())
+             for ime in ("kod", "mjesto", "datumi")}
+    if all(polja.values()) and not ceka_zahtjev(""):
+        zatrazi("novi_tecaj", "", **polja)
+    return redirect(url_for("termini"))
+
+
 @app.errorhandler(404)
 def nema(_):
     return render_template("nema.html"), 404

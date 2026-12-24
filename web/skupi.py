@@ -422,6 +422,36 @@ def citaj_logove(config: dict) -> dict:
             "greske_otvorene": sum(1 for g in greske if not g.get("proslo"))}
 
 
+def citaj_parkirane(output_dir: Path, config: dict, danas) -> list:
+    """Tečajevi koje si maknuo iz obrade - podmapa 'Na cekanju'.
+
+    Snimka ih nosi samo zato da ih stranica Termini može prikazati i
+    ponuditi povratak. Nijedan drugi dio sustava ih ne vidi, pa se o
+    njima čita najmanje što treba: naziv, modul, grad, datum i koliko je
+    ljudi upisano."""
+    mapa = output_dir / "Na cekanju"
+    if not mapa.is_dir():
+        return []
+    nadjeno = []
+    for put in sorted(mapa.glob("*.xlsx")):
+        if put.name.startswith("~$"):
+            continue
+        try:
+            tecaj = citaj_tecaj(put, config, danas)
+        except Exception:
+            tecaj = None
+        if tecaj is None:
+            nadjeno.append({"datoteka": put.name, "kod": put.stem,
+                            "mjesto": "", "datumi": "", "polaznika": None,
+                            "citljiv": False})
+            continue
+        nadjeno.append({"datoteka": put.name, "kod": tecaj["kod"],
+                        "mjesto": tecaj["mjesto"], "datumi": tecaj["datumi"],
+                        "polaznika": tecaj["polaznika"],
+                        "citljiv": bool(tecaj["pocetak"])})
+    return nadjeno
+
+
 def main():
     config = load_config()
     output_dir = Path(config["output_dir"])
@@ -457,10 +487,21 @@ def main():
         tecaj["pozvati"] = pozivi.kandidati(tecaj, tecajevi, config, vec)
         tecaj["pozvano"] = len(vec)
 
+    # Datumi postavljeni iz aplikacije: stranica Termini uz njih piše da
+    # ih zoho ne prepisuje, pa se vidi zašto se tablica i mail razlikuju.
+    rucni = citaj_json(KORIJEN / "rucni_datumi.json")
+    for tecaj in tecajevi:
+        zapis = rucni.get(tecaj["datoteka"])
+        tecaj["datum_rucni"] = bool(
+            isinstance(zapis, dict)
+            and str(zapis.get("datumi", "")).strip() == tecaj["datumi"].strip())
+
     stanje = {
         "snimljeno": datetime.now().isoformat(timespec="seconds"),
         "folder": str(output_dir),
         "tecajevi": tecajevi,
+        "parkirani": citaj_parkirane(output_dir, config, danas),
+        "kodovi": config.get("course_codes") or [],
         "slanja": citaj_slanja(),
         "uplate": citaj_uplate(),
         "upozorenja": upozorenja,

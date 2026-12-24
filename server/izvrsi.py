@@ -244,6 +244,100 @@ def _otkazi(zahtjev, tablica, mapa):
     return naredba + ["--stvarno"]
 
 
+NAJDULJE_MJESTO = 60
+NAJDULJI_DATUM = 60
+
+
+def provjeri_datume(zahtjev: dict) -> str:
+    """Datum mora biti onakav kakav ostatak sustava zna pročitati.
+
+    Ne gleda se oblik nego se pokuša pročitati: tečaj s datumom koji
+    parse_course_dates ne razumije ispada iz podsjetnika i svaki dan
+    ostavlja grešku u logu, a nitko to ne bi povezao s ovom tipkom."""
+    from send_reminders import parse_course_dates
+    tekst = " ".join(str(zahtjev.get("datumi", "")).split())
+    if not tekst or len(tekst) > NAJDULJI_DATUM:
+        raise Odbijeno(f"datum ne valja: {tekst!r}")
+    pocetak, kraj = parse_course_dates(tekst)
+    if not pocetak or not kraj:
+        raise Odbijeno(f"datum {tekst!r} se ne da pročitati")
+    if kraj < pocetak:
+        raise Odbijeno(f"datum {tekst!r} završava prije nego počinje")
+    return nije_opcija(tekst, "datum")
+
+
+def provjeri_kod(zahtjev: dict) -> str:
+    """Kod modula mora biti jedan od onih iz postavki."""
+    from zoho_to_excel import load_config
+    kod = " ".join(str(zahtjev.get("kod", "")).split())
+    poznati = load_config().get("course_codes") or []
+    if kod not in poznati:
+        raise Odbijeno(f"nepoznat kod modula {kod!r}")
+    return nije_opcija(kod, "kod modula")
+
+
+def provjeri_mjesto(zahtjev: dict) -> str:
+    from zoho_to_excel import sanitize_filename
+    mjesto = " ".join(str(zahtjev.get("mjesto", "")).split())
+    if not mjesto or len(mjesto) > NAJDULJE_MJESTO:
+        raise Odbijeno(f"grad ne valja: {mjesto!r}")
+    if sanitize_filename(mjesto) != mjesto:
+        raise Odbijeno(f"grad {mjesto!r} ima znak koji ne smije u naziv datoteke")
+    return nije_opcija(mjesto, "grad")
+
+
+def parkirane_tablice() -> set:
+    """Nazivi tablica koje stoje u podmapi 'Na cekanju'.
+
+    Vlastiti popis, jer tablice.nadji() u podmape ne silazi - u tome i
+    jest smisao parkiranja."""
+    from zoho_to_excel import load_config
+    import parkiraj_tecaj
+    mapa = Path(load_config()["output_dir"])
+    return {p.name for p in parkiraj_tecaj.parkirane(mapa)}
+
+
+def _postavi_tecaj(zahtjev, tablica, mapa):
+    """Novi datum, modul ili grad postojećem tečaju."""
+    naredba = ["postavi_tecaj.py", "--tablica", tablica]
+    if zahtjev.get("datumi"):
+        naredba += ["--datumi", provjeri_datume(zahtjev)]
+    if zahtjev.get("kod"):
+        naredba += ["--kod", provjeri_kod(zahtjev)]
+    if zahtjev.get("mjesto"):
+        naredba += ["--mjesto", provjeri_mjesto(zahtjev)]
+    if len(naredba) == 3:
+        raise Odbijeno("izmjena tečaja ne mijenja ništa")
+    tko = " ".join(str(zahtjev.get("trazio", "")).split())[:NAJDULJE_IME]
+    if tko:
+        naredba += ["--tko", nije_opcija(tko, "tko")]
+    return naredba + ["--stvarno"]
+
+
+def _parkiraj_tecaj(zahtjev, tablica, mapa):
+    return ["parkiraj_tecaj.py", "--tablica", tablica, "--stvarno"]
+
+
+def _vrati_tecaj(zahtjev, tablica, mapa):
+    """Parkiran tečaj natrag među aktivne.
+
+    Ne ide kroz provjeru poznatih tablica, jer parkirana tablica po
+    definiciji nije među njima - zato se ovdje traži među parkiranima."""
+    naziv = str(zahtjev.get("parkirana", "")).strip()
+    if naziv not in parkirane_tablice():
+        raise Odbijeno(f"nema parkirane tablice {naziv!r}")
+    return ["parkiraj_tecaj.py", "--tablica", nije_opcija(naziv, "tablica"),
+            "--vrati", "--stvarno"]
+
+
+def _novi_tecaj(zahtjev, tablica, mapa):
+    return ["novi_tecaj.py",
+            "--kod", provjeri_kod(zahtjev),
+            "--mjesto", provjeri_mjesto(zahtjev),
+            "--datumi", provjeri_datume(zahtjev),
+            "--stvarno"]
+
+
 # Jedini poslovi koji se smiju zatražiti. Sve ostalo se odbija. Vrijednost je
 # funkcija koja od zahtjeva složi argumente za pokreni.sh.
 POSLOVI = {
@@ -263,11 +357,16 @@ POSLOVI = {
     "nastavlja_dalje": _nastavlja,
     "posalji_na_print": _na_print,
     "potvrdi_greske": _potvrdi_greske,
+    "postavi_tecaj": _postavi_tecaj,
+    "parkiraj_tecaj": _parkiraj_tecaj,
+    "vrati_tecaj": _vrati_tecaj,
+    "novi_tecaj": _novi_tecaj,
 }
 
 # Poslovi koji se ne tiču nijedne tablice. Svi ostali moraju imenovati
 # postojeću, jer naziv ide u naredbu.
-BEZ_TABLICE = {"potvrdi_greske", "zanemari_uplatu"}
+BEZ_TABLICE = {"potvrdi_greske", "zanemari_uplatu",
+               "vrati_tecaj", "novi_tecaj"}
 
 
 def sada() -> str:

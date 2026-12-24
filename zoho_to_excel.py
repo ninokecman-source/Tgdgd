@@ -28,6 +28,7 @@ from openpyxl import Workbook, load_workbook
 
 import posta
 import predlosci
+import stanja
 
 import prava
 
@@ -549,6 +550,27 @@ def append_participant(ws, data: dict, totals_row: int) -> int:
     return row
 
 
+def osvjezi_datum(ws, path: Path, dates: str) -> None:
+    """Upiši datum iz maila s prijavom u C6 - osim ako je postavljen rukom.
+
+    Mail s prijave nosi datum koji je u trenutku prijave stajao na web
+    stranici. To je obično ono što treba: tečaj dobije datum sam i prati
+    službeni. Ali kad se termin pomakne iz aplikacije, a stranica se još
+    nije ažurirala, prva sljedeća prijava vratila bi stari datum - tiho,
+    bez ijedne linije u logu, i nitko ne bi primijetio dok ne bi bilo
+    kasno. Zato se takav datum preskače i razlika samo javi."""
+    trenutni = ws["C6"].value
+    if not dates or trenutni == dates:
+        return
+    if stanja.datum_je_rucni(path.name, trenutni):
+        print(f"[!] {path.name}: prijava nosi datum {dates!r}, a u tablici "
+              f"stoji {trenutni!r}, postavljen iz aplikacije. Ostavljam "
+              f"tablicu kakva jest. Ako je novi datum pravi, promijeni ga "
+              f"na emmett.hr; ako je stari, ispravi tablicu.")
+        return
+    ws["C6"] = dates
+
+
 def get_or_create_workbook(path: Path, course_code: str, location: str,
                             dates: str, instructor: str):
     if path.exists():
@@ -556,8 +578,7 @@ def get_or_create_workbook(path: Path, course_code: str, location: str,
         # datoteku na trenutak drži nedostupnom pozadinskom cron procesu).
         wb = with_retry(lambda: load_workbook(path), retry_on=(PermissionError, OSError))
         ws = wb["podaci"]
-        if dates and ws["C6"].value != dates:
-            ws["C6"] = dates
+        osvjezi_datum(ws, path, dates)
         return wb, ws
     wb = build_course_workbook(course_code, location, dates, instructor)
     return wb, wb["podaci"]
@@ -635,8 +656,7 @@ def process_folder(imap, raw_folder: str, folder_location: str, config: dict,
                 workbooks[key] = [path, wb, ws, find_totals_row(ws), [], []]
             else:
                 ws = workbooks[key][2]
-                if dates and ws["C6"].value != dates:
-                    ws["C6"] = dates
+                osvjezi_datum(ws, workbooks[key][0], dates)
 
             path, wb, ws, totals_row = workbooks[key][:4]
             row = append_participant(ws, parsed, totals_row)
