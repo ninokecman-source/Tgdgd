@@ -323,7 +323,10 @@ Podešava se jednom:
    pročita i zapiše u cijelosti, preko privremene datoteke i s istim
    pravima — u njemu je i zoho lozinka, pa ga ne valja uređivati rukom.
 
-   Kasnije se samo proba pokreće s `postavi_slack.py --proba`.
+   Kasnije se samo proba pokreće s `postavi_slack.py --proba`, a
+   `--provjeri` kaže je li webhook živ **bez ijedne poruke u kanalu**:
+   pošalje prazno tijelo, koje Slack odbije prije nego išta objavi, pa se
+   iz odbijenice vidi je li adresa dobra.
 
    Postavke koje upisuje: `slack_webhook_url`, `slack_potpis_ime`,
    `slack_potpis_mail`.

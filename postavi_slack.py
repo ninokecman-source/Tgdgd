@@ -74,9 +74,18 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Slack postavke za javljanje termina.")
     p.add_argument("--proba", action="store_true",
                    help="ne pitaj ništa, samo pošalji probnu poruku")
+    p.add_argument("--provjeri", action="store_true",
+                   help="provjeri je li webhook živ, bez poruke u kanalu")
     a = p.parse_args()
 
     config = load_config()
+    if a.provjeri:
+        ime, mail = slack.potpis(config)
+        print(f"Potpis: {ime or '(prazno)'} · {mail or '(prazno)'}")
+        print("\nOvako će izgledati poruka kad pomakneš termin:\n")
+        print(slack.promjena(config, "Modul 1&2", "Split", "03.-04.10. 2026"))
+        print()
+        return 0 if slack.provjeri(config) else 1
     if a.proba:
         return proba(config)
 

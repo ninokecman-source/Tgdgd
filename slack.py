@@ -73,6 +73,41 @@ def posalji(config: dict, tekst: str, javi=print) -> bool:
     return True
 
 
+def provjeri(config: dict, javi=print) -> bool:
+    """Je li webhook živ - bez ijedne poruke u kanalu.
+
+    Šalje se namjerno prazno tijelo. Slack ga odbije prije nego išta
+    objavi, ali odbijenica razlikuje dva slučaja: 'invalid_payload' znači
+    da je webhook ispravan i da je poruka ta koja ne valja, a 'no_service'
+    ili 'no_team' da webhook više ne postoji. Tako se adresa provjeri a da
+    nikoga ne ometeš."""
+    adresa = (config.get("slack_webhook_url") or "").strip()
+    if not adresa:
+        javi("Nema upisane adrese webhooka.")
+        return False
+    if not adresa.startswith("https://hooks.slack.com/"):
+        javi("Adresa ne izgleda kao Slackova.")
+        return False
+    try:
+        odgovor = requests.post(adresa, data=b"", timeout=TIMEOUT)
+    except requests.RequestException as e:
+        javi(f"Slack nije dostupan ({type(e).__name__}).")
+        return False
+
+    tekst = odgovor.text.strip()
+    if "invalid_payload" in tekst or odgovor.status_code == 400:
+        javi("Webhook je živ. (Slack je odbio praznu poruku, kako i treba - "
+             "u kanalu se nije pojavilo ništa.)")
+        return True
+    if tekst == "ok":
+        javi("Slack je primio praznu poruku - neobično, ali webhook radi.")
+        return True
+    javi(f"Webhook ne valja: HTTP {odgovor.status_code}, {tekst[:80]!r}. "
+         f"'no_service' ili 'no_team' znači da je obrisan; "
+         f"'channel_not_found' da kanal više ne postoji.")
+    return False
+
+
 def potpis(config: dict) -> tuple:
     """Instruktor i adresa u zadnja dva retka poruke.
 
