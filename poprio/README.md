@@ -752,6 +752,70 @@ Razlog: krivi OIB na fiskalnom računu ispravlja se stornom, dok je račun bez
 OIB-a za fizičku osobu uredan. Blokirati fiskalizaciju zbog tipfelera bilo bi
 skuplje od izostavljanja podatka.
 
+## Dnevni promet po načinu plaćanja
+
+`promet.py` čita promet **iz Sola**, ne iz Clinika - Solo je fiskalni izvor
+istine, pa su to i iznosi koji su stvarno prijavljeni.
+
+Solo nudi dva dohvata, a način plaćanja postoji samo u pojedinačnom:
+
+```
+GET /racun            popis: id, broj_racuna, datum_racuna, bruto_suma, status
+GET /racun?id=<id>    dodatno: nacin_placanja, neto_suma, porezi, kupac...
+```
+
+Zato alat prvo povuče popis (jedan poziv), nađe račune u traženom rasponu, pa
+za svaki napravi po jedan dohvat zbog načina plaćanja. Solo traži razmak
+između dohvata, pa dan s dvadesetak računa traje dvadesetak sekundi.
+
+Ponude se ne broje - nisu fiskalni dokument i alat ih ne dira. Alat **samo
+čita**; ništa u Solu ne kreira niti briše.
+
+```bash
+cd /opt/poprio
+
+# prvo: vidi kakvi podaci stvarno dolaze (vrijednosti nacin_placanja i status)
+venv/bin/python promet.py --istrazi
+
+# promet za danas / jučer / raspon
+venv/bin/python promet.py
+venv/bin/python promet.py --jucer
+venv/bin/python promet.py --od 2026-12-01 --do 2026-12-29
+
+# za drugu aplikaciju
+venv/bin/python promet.py --jucer --format json --izlaz /var/lib/poprio/promet.json
+venv/bin/python promet.py --jucer --format csv  --izlaz /var/lib/poprio/promet.csv
+```
+
+Ako se u Solu pojave i stornirani računi, isključe se po statusu - stvarne
+vrijednosti pokaže `--istrazi`:
+
+```bash
+venv/bin/python promet.py --jucer --preskoci-status "Storniran"
+```
+
+Oblik JSON-a:
+
+```json
+{
+  "izvor": "solo",
+  "od": "2026-12-28",
+  "do": "2026-12-28",
+  "ukupno": 2340.5,
+  "dani": [
+    {
+      "datum": "2026-12-28",
+      "ukupno": 800.0,
+      "broj_racuna": 10,
+      "po_nacinu_placanja": { "Gotovina": 160.0, "Kartice": 640.0 }
+    }
+  ]
+}
+```
+
+Poredak popisa Solo ne dokumentira, pa ga alat utvrdi iz podataka umjesto da
+pretpostavi - na krivoj pretpostavci izvještaj bi tiho ispao prazan.
+
 ## Poznata svojstva Solo API-ja
 
 **Razmak između zahtjeva.** Solo je u prosincu 2026. traženi razmak podigao s
