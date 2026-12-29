@@ -799,18 +799,41 @@ Solo uz svaki račun vraća brojčani status (`/api-dokumentacija/statusi`):
 | 5   | **Plaćen** |
 | 8   | Odbačen (samo ponude) |
 
-Kod **4 nije dokumentiran**, a pojavljuje se u stvarnim podacima - alat ga zato
-ne tumači nego ispisuje kao `nedokumentiran status 4`. `--istrazi` dohvati po
-jedan primjerak svakog zatečenog statusa pa se vidi o čemu se radi.
+Kod **4 nije dokumentiran**, ali je utvrđen iz samih podataka: to je **storno**.
+Takav račun ima **negativan** iznos i napomenu oblika `Storno računa 4583-2-1`.
 
-Za stvarno naplaćeni promet broji se samo plaćeno:
-
-```bash
-venv/bin/python promet.py --jucer --samo-status 5
 ```
+bruto_suma = '-60,00'
+napomene   = 'Storno računa 4583-2-1'
+```
+
+### Zašto se storno MORA brojati
+
+Storno poništava raniji račun. Original (+60) i storno (-60) zajedno daju neto
+nulu, što je točno. **Ako se status 4 izbaci, promet je napuhan** za iznos
+svakog storniranog računa.
+
+Zato je zadano ponašanje - brojati sve statuse - ispravno, a `--samo-status 5`
+je zamka: izbacuje negativne storno retke, a originale ostavlja.
+
+Statusi 1 (Otvoren) i 2 (Poslan) su fiskalizirani računi koji još nisu plaćeni,
+tipično R2 na transakcijski račun. Tu treba odlučiti što se mjeri:
+
+| što se mjeri | kako |
+|---|---|
+| fiskalizirani promet (sve izdano, sa stornima) | zadano, bez filtra |
+| samo naplaćeno u gotovini i karticom | `--samo-status 5,4` |
+
+`--samo-status 5,4` zadržava stornirane uz plaćene, pa neto ostaje točan.
 
 Što god nije brojano, ispiše se na `stderr` s brojem računa po statusu - ništa
 se ne gubi tiho.
+
+### Provjera pojedinog računa
+
+```bash
+venv/bin/python promet.py --racun 4583-2-1
+```
 
 ### Pojedinačni računi (s JIR-om i ZKI-jem)
 

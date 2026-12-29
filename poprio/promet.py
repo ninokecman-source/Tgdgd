@@ -246,6 +246,29 @@ def istrazi(citac):
             print(f"    {polje} = {pojedinacno.get(polje)!r}")
 
 
+def prikazi_racun(citac, broj):
+    """Dohvat po broju računa. Solo traži `id`, a broj računa nije isto, pa se
+    id nađe u popisu pa onda dohvati pojedinačno."""
+    print(f"Tražim račun {broj} u popisu...")
+    for zapis in svi_racuni(citac):
+        if str(zapis.get("broj_racuna")) != str(broj):
+            continue
+        pojedinacno = _zapis_iz(citac.dohvati(id=zapis.get("id")))
+        print(f"\nRačun {broj}  (status {zapis.get('status')} = "
+              f"{naziv_statusa(zapis.get('status'))})\n")
+        for polje in ("broj_racuna", "datum_racuna", "datum_uplate", "bruto_suma",
+                      "neto_suma", "nacin_placanja", "tip_racuna", "tip_kupca",
+                      "kupac_naziv", "kupac_oib", "jir", "zki", "napomene"):
+            print(f"  {polje:<16} = {pojedinacno.get(polje)!r}")
+        usluge = pojedinacno.get("usluge")
+        if isinstance(usluge, list):
+            print(f"  usluge           = {len(usluge)} stavki")
+            for u in usluge[:5]:
+                print(f"      {u}")
+        return
+    print(f"Račun {broj} nije nađen u popisu.")
+
+
 def skupi_promet(citac, od, do, preskoci_statuse=frozenset(), samo_statuse=frozenset()):
     """Vraća (po_danu, preskoceni, pregledano, redovi) - `redovi` je popis
     pojedinačnih računa, za detaljni izlaz i za usklađivanje."""
@@ -370,6 +393,7 @@ def main():
     p = argparse.ArgumentParser(description="Dnevni promet po načinu plaćanja, iz Sola.")
     p.add_argument("--istrazi", action="store_true",
                    help="ispiši stvarni oblik Solovih odgovora i izađi")
+    p.add_argument("--racun", help="ispiši jedan račun po broju (npr. 4583-2-1) i izađi")
     p.add_argument("--od", help="početni datum (YYYY-MM-DD), zadano: danas")
     p.add_argument("--do", help="završni datum (YYYY-MM-DD), zadano: isto što i --od")
     p.add_argument("--jucer", action="store_true", help="promet za jučer")
@@ -387,6 +411,10 @@ def main():
 
     if args.istrazi:
         istrazi(citac)
+        return
+
+    if args.racun:
+        prikazi_racun(citac, args.racun)
         return
 
     if args.jucer:
