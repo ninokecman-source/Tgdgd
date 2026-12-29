@@ -44,8 +44,38 @@ RATE_LIMIT_STATUS = 100
 RATE_LIMIT_POKUSAJA = 4
 RATE_LIMIT_CEKANJE = 5
 
-# Solo vraća datume u jednom od ovih oblika; ne pogađamo nego probamo redom.
-OBLICI_DATUMA = ("%Y-%m-%d", "%d.%m.%Y.", "%d.%m.%Y", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S")
+# Stvarni oblici koje Solo vraća (provjereno uživo preko --istrazi):
+#   popis:        "29.12.2026. 11:38:53"
+#   pojedinačno:  "29.12.2026. 11:38"   i  datum_uplate "29.12.2026."
+# Oblici s vremenom idu PRVI - "%d.%m.%Y." na nizu s vremenom ne uspije, pa bi
+# datum tiho ispao None i izvještaj bi bio prazan.
+OBLICI_DATUMA = (
+    "%d.%m.%Y. %H:%M:%S",
+    "%d.%m.%Y. %H:%M",
+    "%d.%m.%Y %H:%M:%S",
+    "%d.%m.%Y %H:%M",
+    "%d.%m.%Y.",
+    "%d.%m.%Y",
+    "%Y-%m-%dT%H:%M:%S",
+    "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%d",
+)
+
+
+# Statusi iz Solove dokumentacije (/api-dokumentacija/statusi). Kod 4 ondje
+# NIJE dokumentiran, a pojavljuje se u stvarnim podacima - zato se ne pogađa
+# nego ostaje izričito označen kao nepoznat; `--istrazi` dohvati primjerak.
+STATUSI = {
+    "1": "Otvoren",
+    "2": "Poslan",
+    "3": "Opomena",
+    "5": "Plaćen",
+    "8": "Odbačen",
+}
+
+
+def naziv_statusa(kod):
+    return STATUSI.get(str(kod), f"nedokumentiran status {kod}")
 
 
 class SoloGreska(Exception):
@@ -181,7 +211,7 @@ def istrazi(citac):
     statusi = Counter(str(z.get("status")) for z in popis)
     print("\n  vrijednosti `status` na ovoj stranici:")
     for vrijednost, koliko in statusi.most_common():
-        print(f"    {vrijednost!r}: {koliko}")
+        print(f"    {vrijednost!r}: {koliko:<5} {naziv_statusa(vrijednost)}")
 
     uzorci = [z.get("datum_racuna") for z in popis[:5]]
     print("\n  uzorci `datum_racuna`:", uzorci)
@@ -199,10 +229,26 @@ def istrazi(citac):
               f"   neto_suma = {pojedinacno.get('neto_suma')!r}")
         print(f"    datum_racuna = {pojedinacno.get('datum_racuna')!r}"
               f"   datum_uplate = {pojedinacno.get('datum_uplate')!r}")
+        print(f"    jir = {pojedinacno.get('jir')!r}   zki = {pojedinacno.get('zki')!r}")
+
+    # Po jedan primjerak svakog statusa - jedini način da se vidi što je npr.
+    # nedokumentirani status 4, bez pogađanja.
+    print("\n=== primjerak po svakom statusu ===")
+    for kod in sorted(statusi):
+        uzorak = next((z for z in popis if str(z.get("status")) == kod), None)
+        if uzorak is None:
+            continue
+        pojedinacno = _zapis_iz(citac.dohvati(id=uzorak.get("id")))
+        print(f"\n  status {kod} ({naziv_statusa(kod)}) - {statusi[kod]} kom, "
+              f"primjer {uzorak.get('broj_racuna')}:")
+        for polje in ("bruto_suma", "nacin_placanja", "datum_racuna", "datum_uplate",
+                      "tip_racuna", "kupac_naziv", "jir", "zki", "napomene"):
+            print(f"    {polje} = {pojedinacno.get(polje)!r}")
 
 
-def skupi_promet(citac, od, do, preskoci_statuse):
-    """Vraća (po_danu, preskoceni, ukupno_pregledano)."""
+def skupi_promet(citac, od, do, preskoci_statuse=frozenset(), samo_statuse=frozenset()):
+    """Vraća (po_danu, preskoceni, pregledano, redovi) - `redovi` je popis
+    pojedinačnih računa, za detaljni izlaz i za usklađivanje."""
     u_rasponu = []
     pregledano = 0
     prethodni = None
@@ -226,10 +272,11 @@ def skupi_promet(citac, od, do, preskoci_statuse):
 
     po_danu = defaultdict(lambda: defaultdict(lambda: {"iznos": Decimal(0), "broj": 0}))
     preskoceni = Counter()
+    redovi = []
 
     for datum, zapis in u_rasponu:
         status = str(zapis.get("status"))
-        if status in preskoci_statuse:
+        if status in preskoci_statuse or (samo_statuse and status not in samo_statuse):
             preskoceni[status] += 1
             continue
         pojedinacno = _zapis_iz(citac.dohvati(id=zapis.get("id")))
@@ -238,8 +285,19 @@ def skupi_promet(citac, od, do, preskoci_statuse):
         stavka = po_danu[datum][nacin]
         stavka["iznos"] += iznos
         stavka["broj"] += 1
+        redovi.append({
+            "datum": str(datum),
+            "broj_racuna": zapis.get("broj_racuna"),
+            "nacin_placanja": nacin,
+            "iznos": float(iznos),
+            "status": status,
+            "status_naziv": naziv_statusa(status),
+            "jir": pojedinacno.get("jir"),
+            "zki": pojedinacno.get("zki"),
+            "datum_uplate": pojedinacno.get("datum_uplate"),
+        })
 
-    return po_danu, preskoceni, pregledano
+    return po_danu, preskoceni, pregledano, redovi
 
 
 def ispisi_tablicu(po_danu, od, do):
@@ -299,6 +357,15 @@ def kao_csv(po_danu, izlaz):
             pisac.writerow([datum, nacin, f"{v['iznos']:.2f}", v["broj"]])
 
 
+def detaljno_csv(redovi, izlaz):
+    polja = ["datum", "broj_racuna", "nacin_placanja", "iznos", "status",
+             "status_naziv", "jir", "zki", "datum_uplate"]
+    pisac = csv.DictWriter(izlaz, fieldnames=polja)
+    pisac.writeheader()
+    for red in sorted(redovi, key=lambda r: (r["datum"], r["broj_racuna"] or "")):
+        pisac.writerow(red)
+
+
 def main():
     p = argparse.ArgumentParser(description="Dnevni promet po načinu plaćanja, iz Sola.")
     p.add_argument("--istrazi", action="store_true",
@@ -309,7 +376,11 @@ def main():
     p.add_argument("--format", choices=("tablica", "json", "csv"), default="tablica")
     p.add_argument("--izlaz", help="zapiši u datoteku umjesto na ekran")
     p.add_argument("--preskoci-status", default="",
-                   help="zarezom odvojene vrijednosti `status` koje se ne broje (npr. stornirane)")
+                   help="zarezom odvojeni statusi koji se NE broje")
+    p.add_argument("--samo-status", default="",
+                   help="broji SAMO ove statuse (5 = plaćeno)")
+    p.add_argument("--detaljno", action="store_true",
+                   help="ispiši pojedinačne račune (s JIR-om i ZKI-jem) umjesto zbroja po danu")
     args = p.parse_args()
 
     citac = SoloCitac(ucitaj_token())
@@ -327,11 +398,29 @@ def main():
         sys.exit("--do je prije --od")
 
     preskoci = {s.strip() for s in args.preskoci_status.split(",") if s.strip()}
-    po_danu, preskoceni, pregledano = skupi_promet(citac, od, do, preskoci)
+    samo = {s.strip() for s in args.samo_status.split(",") if s.strip()}
+    po_danu, preskoceni, pregledano, redovi = skupi_promet(citac, od, do, preskoci, samo)
 
     if preskoceni:
-        print("Preskočeno po statusu: "
-              + ", ".join(f"{s}={n}" for s, n in preskoceni.most_common()), file=sys.stderr)
+        print("Nije brojano (po statusu): "
+              + ", ".join(f"{s}/{naziv_statusa(s)}={n}" for s, n in preskoceni.most_common()),
+              file=sys.stderr)
+
+    if args.detaljno:
+        if args.format == "json":
+            tekst = json.dumps(redovi, ensure_ascii=False, indent=2)
+            if args.izlaz:
+                Path(args.izlaz).write_text(tekst + "\n")
+                print(f"Zapisano u {args.izlaz}")
+            else:
+                print(tekst)
+        elif args.izlaz:
+            with open(args.izlaz, "w", newline="") as f:
+                detaljno_csv(redovi, f)
+            print(f"Zapisano u {args.izlaz}")
+        else:
+            detaljno_csv(redovi, sys.stdout)
+        return
 
     if args.format == "tablica":
         ispisi_tablicu(po_danu, od, do)

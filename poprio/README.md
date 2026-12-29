@@ -787,11 +787,42 @@ venv/bin/python promet.py --jucer --format json --izlaz /var/lib/poprio/promet.j
 venv/bin/python promet.py --jucer --format csv  --izlaz /var/lib/poprio/promet.csv
 ```
 
-Ako se u Solu pojave i stornirani računi, isključe se po statusu - stvarne
-vrijednosti pokaže `--istrazi`:
+### Statusi
+
+Solo uz svaki račun vraća brojčani status (`/api-dokumentacija/statusi`):
+
+| kod | značenje |
+|-----|----------|
+| 1   | Otvoren |
+| 2   | Poslan |
+| 3   | Opomena |
+| 5   | **Plaćen** |
+| 8   | Odbačen (samo ponude) |
+
+Kod **4 nije dokumentiran**, a pojavljuje se u stvarnim podacima - alat ga zato
+ne tumači nego ispisuje kao `nedokumentiran status 4`. `--istrazi` dohvati po
+jedan primjerak svakog zatečenog statusa pa se vidi o čemu se radi.
+
+Za stvarno naplaćeni promet broji se samo plaćeno:
 
 ```bash
-venv/bin/python promet.py --jucer --preskoci-status "Storniran"
+venv/bin/python promet.py --jucer --samo-status 5
+```
+
+Što god nije brojano, ispiše se na `stderr` s brojem računa po statusu - ništa
+se ne gubi tiho.
+
+### Pojedinačni računi (s JIR-om i ZKI-jem)
+
+Dokumentacija ih ne navodi, ali `GET /racun?id=` ih stvarno vraća:
+
+```bash
+venv/bin/python promet.py --jucer --samo-status 5 --detaljno --format csv
+```
+
+```
+datum,broj_racuna,nacin_placanja,iznos,status,status_naziv,jir,zki,datum_uplate
+2026-12-29,4715-2-1,Gotovina,50.0,5,Plaćen,...,...,29.12.2026.
 ```
 
 Oblik JSON-a:
@@ -815,6 +846,10 @@ Oblik JSON-a:
 
 Poredak popisa Solo ne dokumentira, pa ga alat utvrdi iz podataka umjesto da
 pretpostavi - na krivoj pretpostavci izvještaj bi tiho ispao prazan.
+
+Solo vraća datum kao `"29.12.2026. 11:38:53"` (popis) odnosno `"29.12.2026. 11:38"`
+(pojedinačno), a iznos kao `"50"` ili `"95,00"`. Popis vraća do 1000 računa po
+stranici; alat stranice prolazi sam.
 
 ## Poznata svojstva Solo API-ja
 
