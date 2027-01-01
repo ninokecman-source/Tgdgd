@@ -34,7 +34,12 @@ from openpyxl import load_workbook
 import pozivi
 import predlosci
 import tablice
-from provjeri_logove import DEFAULT_LOGS, PROBLEM_UZORCI, citljiv
+from provjeri_logove import (
+    DEFAULT_LOGS,
+    PROBLEM_UZORCI,
+    ZAGLAVLJE,
+    citljiv,
+)
 from send_reminders import (
     COL_EMAIL,
     COL_FIRST_NAME,
@@ -64,7 +69,6 @@ LOG_REP = 300_000
 
 # Zaglavlje koje pokreni.sh upiše prije svakog posla:
 #   === 2026-10-14 12:57:48 posalji_certifikate.py  ===
-ZAGLAVLJE = re.compile(r"^=== (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) (.+?)\s*===$")
 
 
 def oznaka(tekst: str) -> str:

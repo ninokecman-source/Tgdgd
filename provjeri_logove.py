@@ -33,6 +33,7 @@ from pathlib import Path
 from zoho_to_excel import load_config, with_retry
 
 import posta
+import predlosci
 
 import prava
 
@@ -43,6 +44,12 @@ DEFAULT_LOGS = {
     "prijave i podsjetnici": str(Path(__file__).with_name("log.txt")),
     "izvodi i Solo": str(Path.home() / "Tgdgd-bank-solo" / "bank_solo" / "sync.log"),
 }
+
+# Zaglavlje koje pokreni.sh upiše prije svakog pokretanja. Po njemu se zna
+# u kojem je prolazu kojeg posla greška nastala - a bez toga se ne može
+# reći je li je kasniji prolaz istog posla prešao. web/skupi.py uvozi ovaj
+# isti uzorak, da oblik zaglavlja bude zapisan na jednom mjestu.
+ZAGLAVLJE = re.compile(r"^=== (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) (.+?)\s*===$")
 
 # Redak se smatra problemom ako sadrži nešto od ovoga.
 PROBLEM_UZORCI = [
@@ -121,14 +128,42 @@ def citljiv(redak: str) -> str:
 
 
 def nadji_probleme(tekst: str) -> list:
-    """Vrati listu problematičnih dijelova loga. Kod tracebacka se hvata
-    cijeli blok, jer je zadnji redak (sama greška) ono što je zanimljivo."""
+    """Problemi iz loga, svaki sa svojim prolazom i oznakom je li prešao.
+
+    Vraća [{'tekst', 'posao', 'kada', 'proslo'}]. Kod tracebacka se hvata
+    cijeli blok, jer je zadnji redak (sama greška) ono što je zanimljivo.
+
+    'proslo' nosi vrijeme kasnijeg prolaza ISTOG posla koji je prošao bez
+    ijedne greške. Takva greška ne čeka nikoga: prijave se čitaju svakih
+    pola sata, pa Dropboxov 500 u 01:40 sam nestane u 02:00. Trajan kvar
+    nema čistog prolaza iza sebe, pa ostaje otvoren koliko god se puta
+    ponovio.
+
+    Greška prije prvog zaglavlja nema poznat prolaz (log je pročitan od
+    sredine prethodnog) i nikad se ne proglašava prijeđenom - bolje javiti
+    višak nego prešutjeti kvar."""
     redci = tekst.splitlines()
     problemi = []
+    prolazi = {}         # posao -> svi sati pokretanja, redom
+    s_greskom = set()    # (posao, sat) - prolazi u kojima je nešto palo
+    kada, posao = "", ""
     i = 0
+
+    def dodaj(redak):
+        if posao:
+            s_greskom.add((posao, kada))
+        problemi.append({"tekst": citljiv(redak), "posao": posao,
+                         "kada": kada, "proslo": None})
 
     while i < len(redci):
         redak = redci[i]
+
+        zaglavlje = ZAGLAVLJE.match(redak.strip())
+        if zaglavlje:
+            kada, posao = zaglavlje.group(1), zaglavlje.group(2)
+            prolazi.setdefault(posao, []).append(kada)
+            i += 1
+            continue
 
         if "Traceback (most recent call last)" in redak:
             blok = [redak]
@@ -139,14 +174,22 @@ def nadji_probleme(tekst: str) -> list:
                 if redci[i].strip() and not redci[i].startswith(" "):
                     break
                 i += 1
-            problemi.append("\n".join(blok))
+            dodaj("\n".join(blok))
             i += 1
             continue
 
         if any(u.search(redak) for u in PROBLEM_UZORCI):
-            problemi.append(citljiv(redak))
+            dodaj(redak)
 
         i += 1
+
+    for p in problemi:
+        if not p["posao"]:
+            continue
+        cisti = [k for k in prolazi.get(p["posao"], [])
+                 if k > p["kada"] and (p["posao"], k) not in s_greskom]
+        if cisti:
+            p["proslo"] = min(cisti)
 
     return problemi
 
@@ -163,7 +206,7 @@ def sazmi(problemi: list, limit: int = 20) -> str:
     identičnih zapisa, a njih nema smisla slati sve."""
     brojac = {}
     for p in problemi:
-        brojac[p] = brojac.get(p, 0) + 1
+        brojac[p["tekst"]] = brojac.get(p["tekst"], 0) + 1
 
     redci = []
     for tekst, koliko in list(brojac.items())[:limit]:
@@ -222,12 +265,25 @@ def main():
             continue
 
         problemi = nadji_probleme(novi_tekst)
-        if problemi:
+        otvoreni = [x for x in problemi if not x["proslo"]]
+        presli = [x for x in problemi if x["proslo"]]
+        # Mail se šalje zbog otvorenih. Prijeđene i dalje piše, ali tiho,
+        # na dnu: nisu razlog da te netko budi, a prešutjeti ih ne treba.
+        if presli:
+            koliko = predlosci.broj_rijecima(len(presli), "grešku", "greške", "grešaka")
+            rep = (f"\n\nJoš {koliko} je kasniji prolaz istog posla prešao "
+                   f"bez problema - ne čekaju tebe:\n\n{sazmi(presli)}")
+        else:
+            rep = ""
+
+        if otvoreni:
             ima_problema = True
-            dijelovi.append(f"### {naziv} - {broj_problema(len(problemi))}\n\n{sazmi(problemi)}")
+            dijelovi.append(f"### {naziv} - {broj_problema(len(otvoreni))}"
+                            f"\n\n{sazmi(otvoreni)}{rep}")
         else:
             dijelovi.append(f"### {naziv}\nSve uredno "
-                            f"({len(novi_tekst.splitlines())} novih redaka, bez grešaka).")
+                            f"({len(novi_tekst.splitlines())} novih redaka, "
+                            f"bez otvorenih grešaka).{rep}")
 
     kad = datetime.now().strftime("%d.%m.%Y. %H:%M")
     tijelo = f"Provjera logova, {kad}\n\n" + "\n\n".join(dijelovi)
